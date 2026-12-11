@@ -1,0 +1,26 @@
+name = "matchwork"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# The website files. Any path that isn't a file (like /api/search) goes to the worker.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Cloudflare Workers AI (free daily allowance on every account)
+[ai]
+binding = "AI"
+
+[vars]
+# Change these to try other Workers AI models.
+MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+
+# Optional but recommended: a KV namespace so repeat searches reuse saved results
+# and don't use up your job-source allowance. See README step 5, then uncomment:
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "PASTE_YOUR_KV_ID_HERE"
+
+# Optional: a free The Muse key for higher limits:
+#   npx wrangler secret put MUSE_API_KEY
