@@ -24,3 +24,7 @@ FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
 
 # Optional: a free The Muse key for higher limits:
 #   npx wrangler secret put MUSE_API_KEY
+
+# Keep the Logs tab working (Settings > Observability) when deploying from GitHub
+[observability]
+enabled = true
