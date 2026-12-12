@@ -41,7 +41,7 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 ## How it's built
 
 - **Front end:** one HTML file, plain JavaScript and CSS, no framework. Resume reading in the browser with pdf.js and mammoth.
-- **Back end:** a Cloudflare Worker. It searches the sources, checks company names, and runs AI tasks with **Cloudflare Workers AI** (Llama 3.3 70B, with Llama 3.1 8B as a fallback).
+- **Back end:** a Cloudflare Worker. It searches the sources, checks company names, and runs AI tasks with **Cloudflare Workers AI** (Llama 3.1 8B, with Llama 3.2 3B as a fallback). Skill reading is cached per job, so a job any visitor's search already read costs nothing again.
 - **Cost:** $0. Runs entirely on Cloudflare's free plan.
 
 ### Working within free-plan limits
@@ -53,9 +53,10 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 
 ## Known limits
 
-- **The Muse** retired its free public jobs API in 2026, so Matchwork switched its general search to company career pages plus Himalayas for remote jobs. On-site jobs now come from Workable's job search plus the companies Matchwork tracks or that you add. Workable's search isn't an official API either, so `/test` checks it.
+- **On-site jobs** come from Workable's job search plus the companies Matchwork tracks or that you add, so small employers that use none of these systems won't appear.
 
-- **Workday, Amazon and Workable search** have no official public API. Matchwork reads the same data their own careers pages load, which can change without notice. `/test` shows when one breaks.
+- **Workday, Amazon and Workable search** have no official public API. Matchwork reads the same data their own careers pages load, which can change without notice. Workday sites sometimes show a bot check instead of jobs; when that happens, Matchwork shows that company's careers-page button instead. `/test` shows when a source breaks.
+- **AI allowance:** the free plan includes 10,000 AI neurons a day for all visitors combined. When it runs out, search and scoring keep working without the AI steps until it resets at midnight UTC.
 - **Google, Apple, Meta and other companies with custom career sites** can't be read. Matchwork links to their official careers search instead.
 - **The resume grade is rule-based.** It measures structure, results and wording. It can't judge how compelling a story is.
 - **No accounts.** Data lives in one browser unless you use backup and restore.
