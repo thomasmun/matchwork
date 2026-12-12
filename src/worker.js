@@ -158,9 +158,15 @@ async function cachedJSON(env, key, url, ttl = 3600) {
   const r = await fetch(url, { headers: { accept: 'application/json', 'user-agent': 'Matchwork/1.0' } });
   if (r.status === 429) throw Object.assign(new Error('rate_limited'), { status: 429 });
   if (!r.ok) throw Object.assign(new Error('source_error'), { status: r.status });
-  const data = await r.json();
+  const data = await readJSON(r);
   await cachePut(env, key, data, ttl);
   return data;
+}
+// A web page instead of data usually means the site showed a bot check
+async function readJSON(r) {
+  const body = await r.text();
+  if (/^\s*</.test(body)) throw Object.assign(new Error('blocked'), { status: 'blocked' });
+  return JSON.parse(body);
 }
 
 async function museSearch(env, q) {
@@ -320,7 +326,7 @@ async function postCached(env, key, url, body, ttl = 3600) {
   let r = await send();
   if (r.status === 429) { await new Promise(s => setTimeout(s, 900)); r = await send(); } // "slow down": wait once and retry
   if (!r.ok) throw Object.assign(new Error('source_error'), { status: r.status });
-  const data = await r.json();
+  const data = await readJSON(r);
   await cachePut(env, key, data, ttl);
   return data;
 }
@@ -358,7 +364,9 @@ async function boardJobs(env, sys, token, name, q) {
   if (sys === 'workday') {
     const [host, tenant, site] = token.split('|');
     const terms = [...new Set([((q && q.types.includes('internship')) ? 'intern' : ''), ...((q && q.keywords.slice(0, 2)) || [])].filter(Boolean))].slice(0, 2);
-    const lists = await Promise.all((terms.length ? terms : ['']).map(t => postCached(env, `wd:${token}:${t}`, `https://${host}/wday/cxs/${tenant}/${site}/jobs`, { appliedFacets: {}, limit: 20, offset: 0, searchText: t }).catch(() => ({}))));
+    let err = null;
+    const lists = await Promise.all((terms.length ? terms : ['']).map(t => postCached(env, `wd:${token}:${t}`, `https://${host}/wday/cxs/${tenant}/${site}/jobs`, { appliedFacets: {}, limit: 20, offset: 0, searchText: t }).catch(e => { err = e; return {}; })));
+    if (err && lists.every(d => !d.jobPostings)) throw err;
     const seen = new Set();
     return lists.flatMap(d => d.jobPostings || []).filter(j => j.externalPath && !seen.has(j.externalPath) && seen.add(j.externalPath)).map(j => ({
       sys, token, id: j.externalPath, co: name, title: decode(j.title || ''), loc: j.locationsText || '', url: `https://${host}/${site}${j.externalPath}`, created: daysAgo(j.postedOn) }));
@@ -383,7 +391,12 @@ async function jobDetail(env, j) {
 
 async function boardSearch(env, q) {
   const lists = await Promise.all((q.boards || BOARDS.slice(0, 20)).map(async ([sys, token, name]) => {
-    try { return await boardJobs(env, sys, token, name, q); } catch { return []; } // a company board that's missing or down is skipped
+    try { return await boardJobs(env, sys, token, name, q); } catch {
+      // a board that's missing or down is skipped; a big company we can't read right now gets its careers-page button
+      const big = sys === 'workday' && BIG.find(b => b[2].wd === token);
+      if (big && big[2].link) q.fallback.push({ name: big[0], link: big[2].link });
+      return [];
+    }
   }));
   const wantEntry = q.levels.includes('entry') || q.types.includes('internship');
   let jobs = lists.flat().filter(j => /^https:\/\//.test(j.url) && placeOk(j.loc, q.places, q.remote)).map(j => {
@@ -470,6 +483,7 @@ async function search(req, env, ip) {
     types: arr(b.types, 6, 20),
     boards: Array.isArray(b.boards) ? b.boards.filter(x => Array.isArray(x) && TOKEN_OK[x[0]] && TOKEN_OK[x[0]].test(String(x[1])))
       .slice(0, 26).map(x => [x[0], ['greenhouse', 'lever'].includes(x[0]) ? String(x[1]).toLowerCase() : String(x[1]), strip(str(x[2], 40)) || String(x[1])]) : null,
+    fallback: [],
     museCos: (Array.isArray(b.boards) ? b.boards : []).filter(x => Array.isArray(x) && x[0] === 'muse' && /^[\w .&'’,-]{2,60}$/.test(String(x[1]))).map(x => strip(str(x[1], 60))).slice(0, 4)
   };
   const key = 'search:' + JSON.stringify(q);
@@ -490,7 +504,7 @@ async function search(req, env, ip) {
   muse.sort((a, b) => b.rel - a.rel);
   const seen = new Set(), results = [];
   for (const x of [...fav, ...company, ...wk, ...hima, ...muse.slice(0, 30)]) { const k = lower(x.title + '|' + x.co); if (!seen.has(k)) { seen.add(k); results.push(x); } }
-  const out = { results, counts: { muse: Math.min(muse.length, 30) + fav.length, himalayas: hima.length, workable: wk.length, company: company.length } };
+  const out = { results, fallback: q.fallback, counts: { muse: Math.min(muse.length, 30) + fav.length, himalayas: hima.length, workable: wk.length, company: company.length } };
   await cachePut(env, key, out, 3600);
   return json(out);
 }
@@ -539,7 +553,8 @@ RESUME: """${str(d.resume, 9000)}"""`
 };
 
 async function runModel(env, prompt, maxTokens) {
-  const models = [env.MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', env.FALLBACK_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast'];
+  // 8B costs about 6x fewer neurons than 70B, so the free 10,000 a day lasts for many more searches
+  const models = [env.MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast', env.FALLBACK_MODEL || '@cf/meta/llama-3.2-3b-instruct'];
   let last;
   for (const model of models) {
     try {
@@ -566,6 +581,21 @@ async function ai(req, env, ip) {
   const b = await readBody(req);
   const build = TASKS[b.task];
   if (!build) return json({ error: 'unknown_task' }, 400);
+  // Skill reading is cached per job, so a job any visitor's search already read costs nothing again
+  if (b.task === 'extract') {
+    const jobs = (Array.isArray(b.data && b.data.jobs) ? b.data.jobs : []).slice(0, 10).map(j => ({ id: str(j.id, 40), text: str(j.text, 2500) }));
+    const keys = await Promise.all(jobs.map(j => hash(j.text).then(h => 'ex:' + h)));
+    const hits = await Promise.all(keys.map(k => cacheGet(env, k)));
+    const need = jobs.filter((_, i) => !hits[i]);
+    let fresh = [];
+    if (need.length) {
+      const r = await runModel(env, TASKS.extract({ jobs: need }), 1800);
+      fresh = Array.isArray(r && r.items) ? r.items : [];
+      await Promise.all(need.map(j => { const it = fresh.find(x => x && String(x.id) === j.id); return it ? cachePut(env, keys[jobs.indexOf(j)], { ...it, id: undefined }, 24 * 3600) : null; }));
+    }
+    const items = jobs.map((j, i) => hits[i] ? { ...hits[i], id: j.id } : fresh.find(x => x && String(x.id) === j.id)).filter(Boolean);
+    return json({ result: { items }, cached: !need.length });
+  }
   const prompt = build(b.data || {});
   const key = 'ai:' + b.task + ':' + await hash(prompt);
   const cached = await cacheGet(env, key);
@@ -591,6 +621,7 @@ async function selftest(env, ip) {
       return { name, kind, ok: n > 0, count: n, ms: Date.now() - t0, note: n > 0 ? '' : 'Answered, but returned no jobs' };
     } catch (e) {
       if (e.status === 429) return { name, kind, ok: false, busy: true, count: 0, ms: Date.now() - t0, note: 'Busy right now (asked Matchwork to slow down). Not broken; try again in a minute' };
+      if (e.status === 'blocked' || /Unexpected token '<'/.test(e.message || '')) return { name, kind, ok: false, busy: true, count: 0, ms: Date.now() - t0, note: 'Showed a bot check instead of jobs. Searches skip it and show its careers-page button instead' };
       return { name, kind, ok: false, count: 0, ms: Date.now() - t0, note: e.status ? `HTTP ${e.status}` : (e.message || 'failed') };
     }
   };
@@ -606,10 +637,10 @@ async function selftest(env, ip) {
     timed('SmartRecruiters (Bosch)', 'Company boards', async () => (await get('https://api.smartrecruiters.com/v1/companies/BoschGroup/postings?limit=10')).content.length),
     timed('Amazon Jobs', 'Big company', async () => (await get('https://www.amazon.jobs/en/search.json?result_limit=10&base_query=intern&country=USA')).jobs.length),
     // Workday sites are checked a few at a time so they don't ask us to slow down
-    (async () => { const wd = BIG.filter(b => b[2].wd), out = [];
+    (async () => { const all = BIG.filter(b => b[2].wd), h = new Date().getUTCHours(), wd = [all.find(b => b[0] === 'Capital One') || all[0], all[h % all.length]].filter((b, i, a) => a.indexOf(b) === i), out = [];
       for (let i = 0; i < wd.length; i += 3) out.push(...await Promise.all(wd.slice(i, i + 3).map(([nm, , o]) => timed(nm + ' (Workday)', 'Big company', async () => { const [h, t, s] = o.wd.split('|'); return (await post(`https://${h}/wday/cxs/${t}/${s}/jobs`, { appliedFacets: {}, limit: 5, offset: 0, searchText: '' })).jobPostings.length; }))));
       return out; })(),
-    timed('Workers AI', 'AI', async () => { if (!env.AI) throw new Error('No AI binding named AI'); const r = await env.AI.run(env.FALLBACK_MODEL || '@cf/meta/llama-3.1-8b-instruct-fast', { messages: [{ role: 'system', content: 'You reply with one word.' }, { role: 'user', content: 'Reply with the word OK.' }], max_tokens: 5 }); return r ? 1 : 0; })
+    timed('Workers AI', 'AI', async () => { if (!env.AI) throw new Error('No AI binding named AI'); const r = await env.AI.run(env.MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast', { messages: [{ role: 'system', content: 'You reply with one word.' }, { role: 'user', content: 'Reply with the word OK.' }], max_tokens: 5 }); return r ? 1 : 0; })
   ];
   const results = (await Promise.all(checks)).flat();
   return json({ at: new Date().toISOString(), passed: results.filter(r => r.ok).length, busy: results.filter(r => r.busy).length, total: results.length, results });
