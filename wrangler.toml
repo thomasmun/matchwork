@@ -16,7 +16,7 @@ binding = "AI"
 # 8B uses about 6x fewer neurons than 70B, so the free 10,000 a day covers many more searches
 MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
 FALLBACK_MODEL = "@cf/meta/llama-3.2-3b-instruct"
-INDEX_BATCH = "15"
+INDEX_BATCH = "10"
 
 # KV cache: repeat searches and job descriptions are saved for an hour across all visitors,
 # so they don't use up job-source requests or AI. No ID needed: Wrangler creates the namespace
