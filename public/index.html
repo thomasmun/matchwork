@@ -408,6 +408,12 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 </div>
 
 <div data-panel="details" hidden>
+ <div class="panel epanel"><h2>Education</h2><p>Optional. Jobs that ask for more schooling than you have are moved to Show hidden. Pick the highest you have or are working on.</p>
+  <div class="opts" id="pEdu">
+   <button type="button" class="opt" data-e="hs"><span><b>High school</b><small>In high school, or a diploma or GED</small></span></button>
+   <button type="button" class="opt" data-e="college"><span><b>College</b><small>In college, or an associate's or bachelor's</small></span></button>
+   <button type="button" class="opt" data-e="grad"><span><b>Graduate and above</b><small>Master's, PhD, law or medical school</small></span></button>
+  </div></div>
  <div class="panel epanel"><h2>Details</h2><p>Optional. Matchwork fills these from your resume when it can.</p>
   <div class="dgrid">
    <div><label for="pYear">Class year</label><select class="field" id="pYear"><option value="">Not set / not a student</option><option value="freshman">Freshman</option><option value="sophomore">Sophomore</option><option value="junior">Junior</option><option value="senior">Senior</option><option value="graduate">Graduate</option></select></div>
@@ -477,7 +483,7 @@ SKILLS
 Social media, copywriting, Canva, Google Analytics, Microsoft Excel, video editing, customer service`;
 const TYPES={unspecified:'Type not stated',internship:'Internship','part-time':'Part-time','full-time':'Full-time',contract:'Contract',temporary:'Temporary'};
 const ty=L=>L.type||'internship';
-const DEF={v:2,year:'',cities:'',remote:true,pay:0,extra:'',int:'',focus:'',types:[],levels:[],arr:'remoteok',coOff:[],coAdd:[]};
+const DEF={v:2,edu:'',year:'',cities:'',remote:true,pay:0,extra:'',int:'',focus:'',types:[],levels:[],arr:'remoteok',coOff:[],coAdd:[]};
 const SYN={'ai video':'generative ai','genai':'generative ai','ai':'generative ai','html':'html/css','css':'html/css','premiere':'video editing','premiere pro':'video editing','tiktok growth':'tiktok','broadcast':'live production','microsoft azure':'azure','copy':'copywriting'};
 const $=id=>document.getElementById(id);
 const placesOf=s=>String(s||'').split(/[;\n|]|(?<=,\s*[A-Za-z]{2})\.\s*|\s+and\s+|,(?!\s*[A-Za-z]{2}\b)/i).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);
@@ -551,6 +557,22 @@ const LVMAX={entry:2,mid:6,senior:99};
 // so they're shown separately and left out of skill scores and resume advice.
 const CRED=/\b(degrees?|bachelor'?s?|master'?s?|mba|ph\.?d|doctorate|diploma|ged|clearance|ts\/sci|citizens?(hip)?|green card|work authori[sz]ation|authori[sz]ed to work|visa|sponsorship|licen[sc]e[sd]?|cpa|rn|enrolled|enrollment|gpa|graduat\w*|background check|drug (test|screen)\w*|driver'?s?|age)\b/i;
 const uniq=a=>[...new Set(a)];
+// Education a posting requires, read sentence by sentence. "Preferred" lines don't count, and "bachelor's or master's" counts as the lower one.
+const EDU_N={hs:0,college:1,grad:2},EDU_NAME=['high school','college','a graduate degree'];
+const EDU_GRAD=/\b(master'?s|m\.s\.|m\.a\.|mba|ph\.?\s?d|doctora(l|te)|graduate (student|degree|program|school)|j\.?d\.?\b|law (student|school)|medical (student|school)|m\.?d\.? (student|candidate))/i;
+const EDU_COL=/\b(bachelor'?s?|b\.\s?[as]\.|undergrad(uate)?s?|college|universit(y|ies)|associate'?s degree|degree|currently enrolled|enrolled (in|at|as)|pursuing (a|an|your)|rising (sophomore|junior|senior)|class of 20\d\d|(sophomore|junior|senior) year)\b/i;
+const EDU_HS=/\b(high school( diploma)?|ged)\b/i;
+function eduOf(L){if(L._edu)return L._edu;const t=String(L.desc||L.text||''),title=String(L.title||'');
+ const hsOnly=/high school/i.test(title)||/\b(open to|for|current|only) high school (students|juniors|seniors)\b/i.test(t);
+ let min=0,quote='';
+ for(const raw of t.split(/(?<=[.!?;])\s+|\n+/)){const x=raw.replace(/\d+-degree/gi,'');
+  if(!(EDU_GRAD.test(x)||EDU_COL.test(x)||EDU_HS.test(x)))continue;
+  if(/\b(preferred|a plus|is a plus|bonus|nice to have|desired|ideally|helpful)\b/i.test(x))continue;
+  if(!/\b(require|required|must|need|needed|minimum|eligible|eligibility|only|currently|enrolled|pursuing|candidates?|applicants?|you (are|have|will)|qualifications?|students?|degree in|completed|holds?)\b/i.test(x))continue;
+  const under=/\b(bachelor|undergrad|college|associate'?s|b\.\s?[as]\.)/i.test(x);
+  const lv=EDU_GRAD.test(x)?(under?1:2):EDU_HS.test(x)&&!/\b(and|plus)\b.{0,20}(college|degree)/i.test(x)?0:EDU_COL.test(x)?1:0;
+  if(lv>min){min=lv;quote=raw.trim().slice(0,200)}}
+ return L._edu={min,hsOnly:hsOnly&&min===0,quote}}
 function skillsOf(L){const all=uniq((L.req||[]).map(norm)).filter(realSkill),nice0=uniq((L.nice||[]).map(norm)).filter(realSkill);
  const creds=uniq([...all,...nice0].filter(s=>CRED.test(s))),req=all.filter(s=>!CRED.test(s)),nice=nice0.filter(s=>!CRED.test(s)&&!req.includes(s));
  return{req,nice,creds}}
@@ -570,7 +592,8 @@ function score(L){
  const got=req.filter(ok),miss=req.filter(r=>!ok(r)),ng=nice.filter(ok),fromR=[...got,...ng].filter(r=>!sk.includes(r));
  const city=norm(L.city.split(',')[0]);
  const remote=L.mode==='Remote',locOk=!cities.length?true:remote?remoteOn():cities.some(c=>city.includes(c)||norm(L.city).includes(c));
- const elig=!P.year||L.years.includes('any')||L.years.includes(P.year),closed=L.dl&&L.dl<TODAY;
+ const ed=eduOf(L),mine=EDU_N[P.edu],eduLow=mine!==undefined&&ed.min>mine,eduHS=mine!==undefined&&mine>0&&ed.hsOnly;
+ const elig=(!P.year||L.years.includes('any')||L.years.includes(P.year))&&!eduLow&&!eduHS,closed=L.dl&&L.dl<TODAY;
  const ints=myInts().filter(i=>hasWord(L.text,i));
  const parts=[
   ['Required skills',35,req.length?Math.round(35*got.length/req.length):0,sentence(L.text,'required')],
@@ -585,7 +608,7 @@ function score(L){
  const levelOff=dist===0?0:dist===1?20:40,raw=parts.reduce((a,p)=>a+p[2],0);
  const tooMuch=!!(yrs&&want.length&&yrs>Math.max(...want.map(w=>LVMAX[w]||99)));
  const offFocus=fo.hit==='off',unknownType=ty(L)==='unspecified'&&P.types.length>0;
- return{L,total:Math.max(0,raw-levelOff),parts,got,miss,elig,closed,locOk,fromR,lvl,levelOff,want,yrs,tooMuch,req,nice,creds,offFocus,unknownType,focusHit:fo.hit};
+ return{L,eduLow,eduHS,edu:ed,total:Math.max(0,raw-levelOff),parts,got,miss,elig,closed,locOk,fromR,lvl,levelOff,want,yrs,tooMuch,req,nice,creds,offFocus,unknownType,focusHit:fo.hit};
 }
 
 async function api(path,body){
@@ -602,7 +625,7 @@ async function explain(id,btn){
  const L=all().find(x=>x.id===id),box=$('ai-'+id),r=score(L);btn.disabled=true;box.innerHTML='<span class="mute">Reading the posting…</span>';
  try{
   const j=await ai('explain',{posting:L.text.slice(0,5000),resume:R.slice(0,6000),score:r.total,missing:r.miss,
-   profile:`class year ${P.year||'not stated'}; places ${P.cities||'not stated'}; remote ok ${remoteOn()}; minimum pay $${P.pay}/hr; skills ${mySkills().join(', ')}; interests ${myInts().join(', ')}; focus ${P.focus||'none'}`});
+   profile:`education ${P.edu||'not stated'}; class year ${P.year||'not stated'}; places ${P.cities||'not stated'}; remote ok ${remoteOn()}; minimum pay $${P.pay}/hr; skills ${mySkills().join(', ')}; interests ${myInts().join(', ')}; focus ${P.focus||'none'}`});
   let cut=0;const keep=a=>(Array.isArray(a)?a:[]).filter(p=>{const ok=p&&has(L.text,p.quote)&&(!p.resume_quote||has(R,p.resume_quote));if(!ok)cut++;return ok});
   const pts=keep(j.points),gaps=keep(j.gaps),qs=(Array.isArray(j.ask)?j.ask:[]).filter(q=>typeof q==='string').slice(0,2);
   const ev=(p,k)=>`<div class="ev">${esc(p.claim)}<span>${k} · <q>${esc(p.quote)}</q>${p.resume_quote?` · resume: <q>${esc(clip(p.resume_quote))}</q>`:''}</span></div>`;
@@ -712,7 +735,8 @@ let lastFocus=null;
 function openDetail(id){
  const L=all().find(x=>x.id===id);if(!L)return;const r=score(L),ap=applyOf(L);lastFocus=document.activeElement;
  $('dvB').innerHTML=`<div style="margin-bottom:10px">${srcBadge(L)}</div><div class="co">${esc(L.co)}</div><h2 id="dvT">${esc(L.title)}</h2>
- <div class="chips">${[TYPES[ty(L)]||ty(L),L.city===L.mode||(L.mode==='Remote'&&/remote|flexible/i.test(L.city))?L.city:L.city+' · '+L.mode,L.payText||'',L.dl?'Apply by '+fmtD(L.dl):'',L.posted&&pdate(L.posted)?'Posted '+ago(pdate(L.posted)):''].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join('')}${r.closed?'<span class="chip w">Closed</span>':''}${!r.elig?'<span class="chip w">Not your class year</span>':''}</div>
+ <div class="chips">${[TYPES[ty(L)]||ty(L),L.city===L.mode||(L.mode==='Remote'&&/remote|flexible/i.test(L.city))?L.city:L.city+' · '+L.mode,L.payText||'',L.dl?'Apply by '+fmtD(L.dl):'',L.posted&&pdate(L.posted)?'Posted '+ago(pdate(L.posted)):''].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join('')}${r.closed?'<span class="chip w">Closed</span>':''}${r.eduLow?`<span class="chip w">Needs ${EDU_NAME[r.edu.min]}</span>`:r.eduHS?'<span class="chip w">For high school students</span>':!r.elig?'<span class="chip w">Not your class year</span>':''}</div>
+ ${r.edu.quote&&r.edu.min?`<div class="small" style="margin-top:8px">Education: <q>${esc(r.edu.quote)}</q></div>`:''}
  <div class="acts">${L.src?`<a class="btn pri" href="${esc(ap.href)}" target="_blank" rel="noopener">${esc(ap.label)} →</a><a class="btn" href="${esc(careersOf(L).href)}" target="_blank" rel="noopener">${esc(careersOf(L).label)}</a>`:'<span class="chip">Sample listing · fictional company</span>'}</div>
  ${r.levelOff?`<div class="chip w" style="display:inline-block;margin-top:10px">${esc(LVN[r.lvl])} role: ${r.levelOff} points off, since you're looking for ${esc(r.want.map(w=>LVN[w].toLowerCase()).join(' or '))} work</div>`:''}
  <div class="dvs"><b>${r.total}</b><span class="mute">Matchwork score out of 100 · ${r.req.length?`you have ${r.got.length} of ${r.req.length} required skills`:'no required skills listed'}</span></div>
@@ -759,7 +783,7 @@ function card(r,i){
  const L=r.L,ap=applyOf(L),pay=L.payText?L.payText:L.pay>0?'$'+L.pay+'/hr':'Unpaid';
  const cr=r.creds.length?`<div class="m">Also requires: ${esc(r.creds.slice(0,3).join(', '))}</div>`:'';
  const why=r.req.length?`<div class="why">${r.got.length?`<b>You have:</b> ${esc(r.got.slice(0,4).join(', '))}`:'<b>None of the listed skills yet</b>'}${r.miss.length?`<div class="m">Missing: ${esc(r.miss.slice(0,3).join(', '))}</div>`:''}${cr}${L.dict?'<div class="m" style="font-size:12px">Skills found word for word in the posting</div>':''}</div>`:(L.detail?`<div class="why m">This posting doesn't name specific skills. Open it to read the full role.${cr}</div>`:'<div class="why m">Full description not loaded yet. Open the posting to see what it asks for.</div>');
- const dt=dateChips(L,r);const flags=(L.fav?'<span class="chip fav">★ Your company</span>':'')+(r.yrs?`<span class="chip${r.tooMuch?' w':''}">Asks for ${r.yrs}+ years</span>`:'')+(r.levelOff?`<span class="chip w">${esc(LVN[r.lvl])} role</span>`:r.lvl?`<span class="chip">${esc(LVN[r.lvl])}</span>`:'')+(r.closed?'<span class="chip w">Closed</span>':'')+(!r.elig?'<span class="chip w">Not your class year</span>':'')+(!r.locOk?'<span class="chip w">Outside your places</span>':'')+(r.offFocus?'<span class="chip w">Outside your focus</span>':'')+(r.unknownType?'<span class="chip w">Job type not stated</span>':'');
+ const dt=dateChips(L,r);const flags=(L.fav?'<span class="chip fav">★ Your company</span>':'')+(r.yrs?`<span class="chip${r.tooMuch?' w':''}">Asks for ${r.yrs}+ years</span>`:'')+(r.levelOff?`<span class="chip w">${esc(LVN[r.lvl])} role</span>`:r.lvl?`<span class="chip">${esc(LVN[r.lvl])}</span>`:'')+(r.closed?'<span class="chip w">Closed</span>':'')+(r.eduLow?`<span class="chip w">Needs ${EDU_NAME[r.edu.min]}</span>`:r.eduHS?'<span class="chip w">For high school students</span>':!r.elig?'<span class="chip w">Not your class year</span>':'')+(!r.locOk?'<span class="chip w">Outside your places</span>':'')+(r.offFocus?'<span class="chip w">Outside your focus</span>':'')+(r.unknownType?'<span class="chip w">Job type not stated</span>':'');
  const best=i===0&&SORT==='match'&&r.total>=60&&!r.closed;
  return `<article class="card${best?' best':''}" style="--i:${Math.min(i||0,10)}">${best?'<span class="ribbon">Best match</span>':''}<div class="ctop"><div class="ring ${r.total>=75?'hi':r.total<45?'lo':''}" style="--p:${r.total}" aria-label="Match score ${r.total} of 100"><span>${r.total}</span></div>
  <div><h3>${esc(L.title)}</h3><div class="co">${esc(L.co)}</div></div></div>
@@ -818,7 +842,7 @@ function dash(){
  const rs=all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)).sort((a,b)=>b.total-a.total);
  const pl=placesOf(P.cities);
  // summary chips
- const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),`${myBoards().length} companies`];
+ const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),`${myBoards().length} companies`];
  $('sumChips').innerHTML=(P.types.length?'':'<span class="chip w">Pick a job type</span>')+chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')+(F.length&&FT?`<span class="track">Tracking · last search ${esc(agoTime(FT))}</span>`:'');
  // landscape
  if(F.length){$('landNum').innerHTML=`<b>${rs.length}</b> ${rs.length===1?'match fits':'matches fit'} your search`;$('landSub').textContent=`From ${F.length} live openings on company career pages and job boards. Search again anytime for fresh roles.`}
@@ -1148,10 +1172,10 @@ $('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target
 function render(){
  const rs=all().map(score).sort((a,b)=>b.total-a.total),picked=P.types.length>0;
  const mine=rs.filter(r=>fits(r.L)&&matchQ(r.L)),ok=mine.filter(r=>!hiddenWhy(r)),hidn=mine.filter(hiddenWhy);
- document.querySelectorAll('#pTypes [data-t]').forEach(b=>b.setAttribute('aria-pressed',P.types.includes(b.dataset.t)));document.querySelectorAll('#pLevels [data-l]').forEach(b=>b.setAttribute('aria-pressed',(P.levels||[]).includes(b.dataset.l)));
+ document.querySelectorAll('#pTypes [data-t]').forEach(b=>b.setAttribute('aria-pressed',P.types.includes(b.dataset.t)));document.querySelectorAll('#pLevels [data-l]').forEach(b=>b.setAttribute('aria-pressed',(P.levels||[]).includes(b.dataset.l)));document.querySelectorAll('#pEdu [data-e]').forEach(b=>b.setAttribute('aria-pressed',P.edu===b.dataset.e));
  if(picked)$('pTypes').classList.remove('need');
  
- const why=[[hidn.filter(r=>r.offFocus).length,'outside your focus'],[hidn.filter(r=>r.unknownType&&!r.offFocus).length,'job type not stated'],[hidn.filter(r=>r.tooMuch).length,'ask for more experience'],[hidn.filter(r=>r.closed||!r.elig).length,'closed or not your year']].filter(x=>x[0]).map(x=>x.join(' '));
+ const why=[[hidn.filter(r=>r.offFocus).length,'outside your focus'],[hidn.filter(r=>r.unknownType&&!r.offFocus).length,'job type not stated'],[hidn.filter(r=>r.tooMuch).length,'ask for more experience'],[hidn.filter(r=>r.eduLow||r.eduHS).length,'need a different education level'],[hidn.filter(r=>r.closed||(!r.elig&&!r.eduLow&&!r.eduHS)).length,'closed or not your year']].filter(x=>x[0]).map(x=>x.join(' '));
  $('tgl').textContent=showHidden?'Hide these':`Show ${hidn.length} hidden${why.length?` (${why.join(', ')})`:''}`;$('tgl').hidden=!all().length||!hidn.length;
  $('bh').textContent=QS?`Matches for “${$('sq').value.trim()}”`:all().length?`Your matches · ${ok.length}`:'Your matches';$('sClear').hidden=!QS;
  $('sf').hidden=!all().length;
@@ -1205,7 +1229,7 @@ async function autoRead(){
   const v=a=>(Array.isArray(a)?a:[]).filter(o=>o&&o.value&&hasW(R,o.quote)).map(o=>norm(o.value));
   RS=[...new Set(v(j.skills))].filter(realSkill);RI=[...new Set(v(j.interests))];save('mw-rs',RS);save('mw-ri',RI);RSK=RS.length;save('mw-rsk',RSK);
   P.year=j.year&&['freshman','sophomore','junior','senior','graduate'].includes(j.year.value)&&has(R,j.year.quote)?j.year.value:'';
-  $('pYear').value=P.year;saveP();render();
+  $('pYear').value=P.year;if(!P.edu&&P.year)P.edu=P.year==='graduate'?'grad':'college';saveP();render();
   loadReview();
  }catch(e){var aiMsg=e&&e.code==='ai_limit'?'Resume read, but the AI is out of free uses today. Add your skills under Fine-tune.':'Resume read. Skill reading failed, so add skills under Fine-tune.'}
  delete s.dataset.busy;reading=false;rState();if(typeof aiMsg!=='undefined'&&aiMsg)s.textContent=aiMsg;
@@ -1224,6 +1248,7 @@ $('rUse').addEventListener('click',usePaste);
 $('rText').addEventListener('change',()=>{if($('rText').value.trim().length>40)usePaste()});
 $('rClear').addEventListener('click',()=>{RSK=0;save('mw-rsk',0);setR('');$('rText').value=''});
 $('pLevels').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l,cur=Array.isArray(P.levels)?P.levels:[];P.levels=cur.includes(l)?cur.filter(x=>x!==l):[...cur,l];saveP();render()});
+$('pEdu').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(!b)return;P.edu=P.edu===b.dataset.e?'':b.dataset.e;saveP();render()});
 $('pTypes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;P.types=P.types.includes(t)?P.types.filter(x=>x!==t):[...P.types,t];saveP();render()});
 const pf=[['pYear','year'],['pPay','pay'],['pSkills','extra'],['pInt','int'],['pFocus','focus']];
 if(!P.arr)P.arr=(P.types.includes('remote')||P.remote)?'remoteok':'inperson';P.types=P.types.filter(t=>t!=='remote');P.remote=false;if(!Array.isArray(P.coOff))P.coOff=[];if(!Array.isArray(P.coAdd))P.coAdd=[];

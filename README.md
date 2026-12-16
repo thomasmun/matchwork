@@ -32,7 +32,7 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 
 ## Features
 
-- **Matching:** job type (internship, part time, contract, full time), experience level, work arrangement (in person, hybrid, remote), places, focus. Jobs outside your focus, or whose job type isn't stated, are kept out of the main list and shown behind "Show hidden".
+- **Matching:** job type (internship, part time, contract, full time), experience level, work arrangement (in person, hybrid, remote), places, focus. Jobs outside your focus, or whose job type isn't stated, are kept out of the main list and shown behind "Show hidden". An optional education level (high school, college, graduate and above) moves jobs that ask for more schooling, read sentence by sentence from the posting, behind "Show hidden" too.
 - **Job sources:** company boards on Greenhouse, Lever, Ashby and SmartRecruiters; Workday career sites; Amazon Jobs; Workable's job search (on-site jobs in any US city from thousands of employers); remote jobs from Himalayas. 50 built-in companies across 24 fields, and anyone can add a company by name.
 - **Resume review:** grade, score breakdown, "fix first" list, section-by-section notes, roles you're most competitive for, strengths by field, downloadable report.
 - **Resume report:** strongest and weakest skills across your top matches, and what to improve.
