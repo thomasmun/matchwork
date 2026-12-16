@@ -583,7 +583,41 @@ function skillsOf(L){const all=uniq((L.req||[]).map(norm)).filter(realSkill),nic
 // The focus ("marketing, social media") is matched against the job title first, then the description
 // Typed focus wins; if it's blank, the field the AI saw in the resume (P.autoFocus) is used, and the page says so
 const MATCH_JOBWORD=/^(intern|internship|assistant|associate|entry level|junior|student|part time|full time|remote)$/;
-const focusStr=()=>String(P.focus||'').trim()||(R?String(P.autoFocus||''):'');
+// Focus order: what they typed > their major > what the resume talks about most (P.autoFocus, set by the search planner)
+const focusStr=()=>String(P.focus||'').trim()||(R?String(majorOf().focus||P.autoFocus||''):'');
+const focusSource=()=>String(P.focus||'').trim()?'typed':!R?'':majorOf().focus?'major':P.autoFocus?'resume':'';
+// ---- the major, read from the Education section ----
+const MAJORS=[[/computer science|software engineering|computer programming/,'software engineering'],[/data science|data analytics|business analytics/,'data analysis, AI and machine learning'],
+ [/artificial intelligence|machine learning/,'AI and machine learning'],[/information (systems|technology|science)|\bcis\b|\bmis\b/,'IT support, data analysis'],[/cyber ?security|information security|network security/,'cybersecurity'],
+ [/statistics|mathematics|applied math|\bmath\b|actuarial/,'math and statistics'],[/accounting/,'accounting'],[/finance|financial/,'finance'],[/economics/,'economics, finance'],
+ [/marketing/,'marketing'],[/human resource|organizational (behavior|leadership)/,'human resources'],[/supply chain|logistics|operations management|industrial engineering/,'supply chain, operations'],
+ [/business administration|management|entrepreneurship|\bbusiness\b/,'operations, consulting'],[/media arts|digital media|media studies|mass media|media production/,'communications, video production, graphic design'],
+ [/film|cinema|video production|television|broadcast/,'video production'],[/journalism/,'writing, communications'],[/public relations|strategic communication|communication|advertising/,'communications, marketing'],
+ [/graphic design|visual communication|studio art|fine art|illustration|\bart\b/,'graphic design'],[/interaction design|human[- ]computer|user experience|\bux\b|interactive design/,'UX design'],
+ [/game design|game development/,'game design'],[/music|audio|sound/,'music and audio'],[/english|creative writing|writing|literature/,'writing'],
+ [/psychology|cognitive science|behavioral/,'psychology'],[/neuroscience/,'psychology, research'],[/nursing/,'nursing'],
+ [/public health|health science|health administration|kinesiology|exercise science|pre-?med|biomedical/,'healthcare'],
+ [/biochem|biology|biotech|life science|microbiology|genetics/,'biology and life sciences'],[/chemistry/,'chemistry'],
+ [/mechanical|aerospace/,'mechanical engineering'],[/electrical|computer engineering/,'electrical engineering'],[/civil engineering|construction/,'civil engineering'],
+ [/architecture|urban planning/,'architecture'],[/environmental|sustainability|geology|earth science/,'environmental science'],
+ [/political science|government|public policy|international (affairs|relations)|public administration/,'government and public policy'],
+ [/criminal justice|legal studies|pre-?law|paralegal|\blaw\b/,'law'],[/social work|sociology|human services/,'social work'],[/education|teaching/,'education'],
+ [/hospitality|tourism|hotel|event management/,'hospitality'],[/sport|recreation/,'sports and fitness'],[/fashion|apparel|textile/,'fashion'],[/real estate/,'real estate']];
+let MJ={src:null};
+function majorOf(){if(MJ.src===R)return MJ;MJ={src:R,major:'',focus:''};if(!R)return MJ;
+ let ed='';try{const e=analyze(R).secs.find(x=>x.key==='education');ed=e?e.lines.join('\n'):''}catch(e){}
+ const t=(ed||R).replace(/[“”]/g,'"');
+ const pats=[/\b(?:bachelor|master|associate)(?:'?s)?(?:\s+of\s+(?:arts|science|fine arts|business administration|applied science))?(?:\s+degree)?\s+(?:in|of)\s+([A-Za-z&/'\- ,]{3,70})/i,
+  /\bmajor(?:ing)?\s*(?:in|:|-)\s*([A-Za-z&/'\- ,]{3,60})/i,
+  /\b(?:B\.?\s?[AS]\.?|B\.?F\.?A\.?|B\.?B\.?A\.?|B\.?S\.?N\.?|BSc|M\.?\s?[AS]\.?|MBA)(?=[\s,.:])[\s,.:]+(?:in\s+)?([A-Z][A-Za-z&/'\- ,]{2,70})/,
+  /\b([A-Z][A-Za-z&/' ]{2,40}?)\s+major\b/];
+ let m=null;for(const re of pats){m=t.match(re);if(m)break}
+ if(!m)return MJ;
+ let major=m[1].split(/\s*(?:[,;|•(]|\s[-–—]\s|\bminor\b|\bwith\b|\bgpa\b|\bexpected\b|\bconcentration\b|\bclass of\b|\b(?:19|20)\d\d\b|\buniversity\b|\bcollege\b)/i)[0].trim().replace(/[.\s]+$/,'');
+ if(major.length<3||major.split(' ').length>8)return MJ;
+ const lm=major.toLowerCase(),fs=[];
+ for(const[re,f]of MAJORS)if(re.test(lm))for(const x of f.split(', '))if(!fs.includes(x))fs.push(x);
+ MJ.major=major;MJ.focus=(fs.length?fs.slice(0,3):[major.toLowerCase()]).join(', ');return MJ}
 // Matches the search plan's keywords and fields to the popular focus areas: "financial analyst" + "accounting" -> "finance, accounting"
 function pickAutoFocus(words){const ws=words.map(norm).filter(Boolean),sc={};
  for(const k of Object.keys(FSYN)){const kk=norm(k);let n=0;for(const w of ws){if(w===kk||hasWord(w,kk))n+=3;else if(FSYN[k].some(x=>x.length>3&&hasWord(w,norm(x))))n+=1}if(n)sc[k]=n}
@@ -685,7 +719,7 @@ async function findJobs(){
  const step=t=>{const li=document.createElement('li');li.textContent=t;log.appendChild(li);return li};
  const done=(t,go)=>{m.textContent=t;finding=false;$('fGo').classList.remove('busy');render();log.classList.remove('live');$('fGo').disabled=false;$('fGo').textContent='Find new matches';if(go)$('matches').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
  try{
- const kinds=P.types.filter(t=>t!=='remote'),rOk=remoteOn(),focus=String(P.focus||'').trim(),places=remoteOnly()?[]:placesOf(P.cities);
+ const kinds=P.types.filter(t=>t!=='remote'),rOk=remoteOn(),focus=String(P.focus||'').trim()||majorOf().focus,places=remoteOnly()?[]:placesOf(P.cities);
  step('Reading your resume to plan the search');
  let kw=[],cats=[];
  try{const j=await ai('plan',{resume:R.slice(0,6000),skills:mySkills(),types:kinds,levels:wantLevels().map(w=>LVN[w]),focus,categories:CATS});
@@ -875,7 +909,7 @@ const arrOk=L=>{const a=P.arr||'remoteok';return a==='remoteonly'?L.mode==='Remo
 const setPlaces=list=>{P.cities=[...new Set(list.map(s=>s.trim()).filter(Boolean))].join('; ');saveP();renderEdit();render()};
 
 function renderEdit(){
- {const fa=$('focusAuto'),af=!String(P.focus||'').trim()&&focusStr();fa.hidden=!af;if(af)fa.innerHTML=`Left blank, so Matchwork is using what your resume points to: <b>${esc(af)}</b>. Jobs outside it move to Show hidden. Type your own focus to change it.`}
+ {const fa=$('focusAuto'),af=!String(P.focus||'').trim()&&focusStr();fa.hidden=!af;if(af)fa.innerHTML=focusSource()==='major'?`Left blank, so Matchwork is using your major, <b>${esc(majorOf().major)}</b>: <b>${esc(af)}</b>. Jobs outside it move to Show hidden. Type your own focus to change it.`:`Left blank, and no major was found on your resume, so Matchwork is using what your resume talks about most: <b>${esc(af)}</b>. Jobs outside it move to Show hidden. Type your own focus to change it.`}
  document.querySelectorAll('#pArr [data-a]').forEach(b=>b.setAttribute('aria-pressed',(P.arr||'remoteok')===b.dataset.a));
  const pl=placesOf(P.cities);
  $('placeList').innerHTML=pl.length?pl.map((p,i)=>`<span class="tok">${esc(p)}<button type="button" data-delp="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join(''):'<span class="small">None yet. Matchwork will search anywhere in the US.</span>';
@@ -898,7 +932,7 @@ function dash(){
  const rs=all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)).sort((a,b)=>b.total-a.total);
  const pl=placesOf(P.cities);
  // summary chips
- const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:focusStr()?[`Focus from your resume: ${focusStr()}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),IDX?`${fmtN(IDX.hiring)} companies indexed`:`${myBoards().length} companies`];
+ const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:focusSource()==='major'?[`Focus from your major: ${focusStr()}`]:focusStr()?[`Focus from your resume: ${focusStr()}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),IDX?`${fmtN(IDX.hiring)} companies indexed`:`${myBoards().length} companies`];
  $('sumChips').innerHTML=(P.types.length?'':'<span class="chip w">Pick a job type</span>')+chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')+(F.length&&FT?`<span class="track">Tracking · last search ${esc(agoTime(FT))}</span>`:'');
  // landscape
  if(F.length){$('landNum').innerHTML=`<b>${rs.length}</b> ${rs.length===1?'match fits':'matches fit'} your search`;$('landSub').textContent=`From ${F.length} live openings on company career pages and job boards. Search again anytime for fresh roles.`}
