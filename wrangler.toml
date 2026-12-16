@@ -17,11 +17,11 @@ binding = "AI"
 MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
 FALLBACK_MODEL = "@cf/meta/llama-3.2-3b-instruct"
 
-# Optional but recommended: a KV namespace so repeat searches reuse saved results
-# and don't use up your job-source allowance. See README step 5, then uncomment:
-# [[kv_namespaces]]
-# binding = "CACHE"
-# id = "PASTE_YOUR_KV_ID_HERE"
+# KV cache: repeat searches and job descriptions are saved for an hour across all visitors,
+# so they don't use up job-source requests or AI. No ID needed: Wrangler creates the namespace
+# on the first deploy (automatic provisioning, Wrangler 4.45+) and keeps using it after that.
+[[kv_namespaces]]
+binding = "CACHE"
 
 
 # Keep the Logs tab working (Settings > Observability) when deploying from GitHub

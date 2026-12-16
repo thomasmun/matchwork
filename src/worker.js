@@ -1,7 +1,7 @@
 // Matchwork backend: serves the site, searches company career pages, Workable and Himalayas, and runs a fixed set of AI tasks on Cloudflare Workers AI.
 // The browser can't send arbitrary prompts: only the tasks below exist.
 
-const PAGE = '<p>Deploy with the public folder, or use matchwork-worker.js.</p>';
+const PAGE = '<p>Deploy this folder with <code>npx wrangler deploy</code> so the website in /public is served.</p>';
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 
@@ -26,10 +26,13 @@ async function cacheGet(env, key) {
   }
   return null;
 }
-async function cachePut(env, key, value, ttlSeconds = 3600) {
+// KV's free plan allows 1,000 writes a day, so only finished searches and AI results are saved there.
+// Raw job-source lists stay in memory. If KV refuses a write (daily limit), this copy stops trying for an hour.
+let kvOffUntil = 0;
+async function cachePut(env, key, value, ttlSeconds = 3600, toKV = true) {
   mem.set(key, { value, exp: Date.now() + ttlSeconds * 1000 });
   if (mem.size > 500) mem.delete(mem.keys().next().value);
-  if (env.CACHE) { try { await env.CACHE.put(key, JSON.stringify(value), { expirationTtl: ttlSeconds }); } catch {} }
+  if (toKV && env.CACHE && Date.now() > kvOffUntil) { try { await env.CACHE.put(key, JSON.stringify(value), { expirationTtl: Math.max(60, ttlSeconds) }); } catch { kvOffUntil = Date.now() + 3600e3; } }
 }
 
 async function readBody(req, maxBytes = 80000) {
@@ -63,62 +66,8 @@ export default {
 };
 
 // ---------- job search (company career pages, Workable, Himalayas) ----------
-// Company career pages searched directly. Add or remove companies here.
-// Format: [system, board name, display name]. Find a company's board name in its careers URL:
-//   job-boards.greenhouse.io/NAME  or  boards.greenhouse.io/NAME  -> greenhouse
-//   jobs.lever.co/NAME                                             -> lever
-const BOARDS = [
-  ['greenhouse', 'stripe', 'Stripe'],
-  ['greenhouse', 'robinhood', 'Robinhood'],
-  ['greenhouse', 'chime', 'Chime'],
-  ['greenhouse', 'affirm', 'Affirm'],
-  ['greenhouse', 'brex', 'Brex'],
-  ['ashby', 'ramp', 'Ramp'],
-  ['greenhouse', 'gusto', 'Gusto'],
-  ['greenhouse', 'sweetgreen', 'Sweetgreen'],
-  ['greenhouse', 'discord', 'Discord'],
-  ['greenhouse', 'datadog', 'Datadog'],
-  ['lever', 'palantir', 'Palantir'],
-  ['greenhouse', 'anthropic', 'Anthropic'],
-  ['greenhouse', 'scaleai', 'Scale AI'],
-  ['greenhouse', 'databricks', 'Databricks'],
-  ['greenhouse', 'peloton', 'Peloton'],
-  ['greenhouse', 'sofi', 'SoFi'],
-  ['greenhouse', 'sproutsocial', 'Sprout Social'],
-  ['greenhouse', 'reddit', 'Reddit'],
-  ['greenhouse', 'pinterest', 'Pinterest'],
-  ['greenhouse', 'buzzfeed', 'BuzzFeed'],
-  ['greenhouse', 'zocdoc', 'Zocdoc'],
-  ['greenhouse', 'toast', 'Toast'],
-  ['greenhouse', 'asana', 'Asana'],
-  ['greenhouse', 'dropbox', 'Dropbox'],
-  ['greenhouse', 'squarespace', 'Squarespace'],
-  ['greenhouse', 'justworks', 'Justworks'],
-  ['greenhouse', 'airbnb', 'Airbnb'],
-  ['greenhouse', 'duolingo', 'Duolingo'],
-  ['greenhouse', 'figma', 'Figma'],
-  ['greenhouse', 'ideo', 'IDEO'],
-  ['greenhouse', 'thoughtworks', 'Thoughtworks'],
-  ['greenhouse', 'oscar', 'Oscar Health'],
-  ['greenhouse', 'modernhealth', 'Modern Health'],
-  ['greenhouse', 'flyzipline', 'Zipline'],
-  ['greenhouse', 'coursera', 'Coursera'],
-  ['greenhouse', 'lattice', 'Lattice'],
-  ['greenhouse', 'hellofresh', 'HelloFresh'],
-  ['greenhouse', 'flexport', 'Flexport'],
-  ['greenhouse', 'instacart', 'Instacart'],
-  ['greenhouse', 'formlabs', 'Formlabs'],
-  ['greenhouse', 'spacex', 'SpaceX'],
-  ['greenhouse', 'andurilindustries', 'Anduril'],
-  ['greenhouse', 'cloudflare', 'Cloudflare'],
-  ['greenhouse', 'coinbase', 'Coinbase'],
-  ['greenhouse', 'abnormalsecurity', 'Abnormal Security'],
-  ['greenhouse', 'huntress', 'Huntress'],
-  ['greenhouse', 'twitch', 'Twitch'],
-  ['greenhouse', 'vimeo', 'Vimeo'],
-  ['greenhouse', 'voxmedia', 'Vox Media'],
-  ['greenhouse', 'axios', 'Axios']
-];
+// The built-in company list lives in one place: DEFAULT_BOARDS in public/index.html. The browser sends the
+// companies to check with each search (built-in ones picked for the search, plus any the visitor added).
 
 const US_STATES = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(' '));
 const LEVEL_NAMES = { entry: ['Entry Level', 'Internship'], mid: ['Mid Level'], senior: ['Senior Level', 'Management'] };
@@ -159,7 +108,7 @@ async function cachedJSON(env, key, url, ttl = 3600) {
   if (r.status === 429) throw Object.assign(new Error('rate_limited'), { status: 429 });
   if (!r.ok) throw Object.assign(new Error('source_error'), { status: r.status });
   const data = await readJSON(r);
-  await cachePut(env, key, data, ttl);
+  await cachePut(env, key, data, ttl, false);
   return data;
 }
 // A web page instead of data usually means the site showed a bot check
@@ -263,7 +212,7 @@ async function postCached(env, key, url, body, ttl = 3600) {
   if (r.status === 429) { await new Promise(s => setTimeout(s, 900)); r = await send(); } // "slow down": wait once and retry
   if (!r.ok) throw Object.assign(new Error('source_error'), { status: r.status });
   const data = await readJSON(r);
-  await cachePut(env, key, data, ttl);
+  await cachePut(env, key, data, ttl, false);
   return data;
 }
 const daysAgo = t => { const s = String(t || '').toLowerCase(); const now = Date.now();
@@ -326,7 +275,7 @@ async function jobDetail(env, j) {
 }
 
 async function boardSearch(env, q) {
-  const lists = await Promise.all((q.boards || BOARDS.slice(0, 20)).map(async ([sys, token, name]) => {
+  const lists = await Promise.all((q.boards || []).map(async ([sys, token, name]) => {
     try { return await boardJobs(env, sys, token, name, q); } catch {
       // a board that's missing or down is skipped; a big company we can't read right now gets its careers-page button
       const big = sys === 'workday' && BIG.find(b => b[2].wd === token);
@@ -337,14 +286,16 @@ async function boardSearch(env, q) {
   const wantEntry = q.levels.includes('entry') || q.types.includes('internship');
   let jobs = lists.flat().filter(j => /^https:\/\//.test(j.url) && placeOk(j.loc, q.places, q.remote)).map(j => {
     const lv = levelOfTitle(j.title);
-    return { ...j, level: lv, rel: 2 * relevance(j.title, q.keywords) + (wantEntry && lv === 'entry' ? 2 : 0) };
-  }).filter(j => j.rel > 0 && (!q.levels.length || !j.level || q.levels.includes(j.level)));
+    const base = relevance(j.title, q.match);
+    return { ...j, level: lv, base, rel: 2 * base + (wantEntry && lv === 'entry' ? 2 : 0) };
+  }).filter(j => j.base > 0 && (!q.levels.length || !j.level || q.levels.includes(j.level)));
   if (q.types.length && q.types.every(t => t === 'internship')) jobs = jobs.filter(j => /\bintern/i.test(j.title));
   jobs.sort((a, b) => b.rel - a.rel);
-  jobs = jobs.slice(0, 20);
-  // Workers allow ~50 outside requests per visit: board lists and job searches first, then as many full descriptions as fit
-  const used = (q.boards || BOARDS.slice(0, 20)).reduce((a, b) => a + (b[0] === 'workday' ? 2 : 1), 0);
-  const budget = Math.max(0, Math.min(20, 44 - used - 8)); // 8 = Workable + Himalayas searches
+  jobs = jobs.slice(0, 30);
+  // Workers allow ~50 outside requests per visit: board lists first, then as many full descriptions as fit.
+  // When the browser splits a search in two (part: 'boards'), the job-board searches run in a separate visit with their own allowance.
+  const used = (q.boards || []).reduce((a, b) => a + (b[0] === 'workday' ? 2 : 1), 0) + (q.part === 'boards' ? 0 : 9);
+  const budget = Math.max(0, Math.min(25, 46 - used));
   await Promise.all(jobs.filter(j => ['greenhouse', 'smartrecruiters', 'workday'].includes(j.sys) && !j.desc).slice(0, budget).map(async j => {
     try { j.desc = await jobDetail(env, j); } catch {}
   }));
@@ -358,7 +309,7 @@ async function boardSearch(env, q) {
 
 // Himalayas: free public search of remote jobs (https://himalayas.app/api). Remote only.
 async function himalayasSearch(env, q) {
-  const terms = [...new Set(q.keywords.slice(0, 2))].filter(Boolean);
+  const terms = [...new Set(q.keywords.slice(0, q.part === 'feeds' ? 3 : 2))].filter(Boolean);
   const lists = await Promise.all((terms.length ? terms : ['']).map(t =>
     cachedJSON(env, 'hima:' + t, `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(t)}&limit=20`).catch(() => ({}))));
   const seen = new Set(), wantEntry = q.levels.includes('entry') || q.types.includes('internship');
@@ -373,19 +324,20 @@ async function himalayasSearch(env, q) {
       loc: (where.length ? where.join('; ') + '; ' : '') + 'Remote', desc, url: j.applicationLink || j.guid || '', created: pub, level,
       type: /intern/.test(et) || /\bintern/i.test(j.title || '') ? 'internship' : /part/.test(et) ? 'part-time' : /contract/.test(et) ? 'contract' : /full/.test(et) ? 'full-time' : '',
       us: !where.length || where.some(w => /united states|\busa?\b|north america|worldwide|anywhere/i.test(w)),
+      base: relevance((j.title || '') + ' ' + desc, q.match),
       rel: relevance((j.title || '') + ' ' + desc, q.keywords) + 2 * relevance(j.title || '', q.keywords) + (wantEntry && level === 'entry' ? 2 : 0) };
-  }).filter(x => x.title && /^https:\/\//.test(x.url) && x.us && x.rel > 0 && (!q.levels.length || !x.level || q.levels.includes(x.level)))
-    .sort((a, b) => b.rel - a.rel).slice(0, 20).map(({ us, ...x }) => x);
+  }).filter(x => x.title && /^https:\/\//.test(x.url) && x.us && x.base > 0 && (!q.levels.length || !x.level || q.levels.includes(x.level)))
+    .sort((a, b) => b.rel - a.rel).slice(0, 20).map(({ us, base, ...x }) => x);
 }
 
 // Workable: searches every employer that hires through Workable, by keyword and location (no key needed).
 // It's the same search Workable's own job site uses, so it isn't an official API; /test checks it.
 const STATE_CODE = { alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY' };
 async function workableSearch(env, q) {
-  const kws = q.keywords.slice(0, 2), places = q.places.length ? q.places.slice(0, 2) : ['United States'];
+  const own = q.part === 'feeds', kws = q.keywords.slice(0, own ? 4 : 2), places = q.places.length ? q.places.slice(0, own ? 3 : 2) : ['United States'];
   const combos = [];
   for (const p of places) for (const k of (kws.length ? kws : [''])) combos.push([k, p]);
-  const lists = await Promise.all(combos.slice(0, 4).map(async ([k, p]) => {
+  const lists = await Promise.all(combos.slice(0, own ? 9 : 4).map(async ([k, p]) => {
     const d = await cachedJSON(env, `wk:${k}|${p}`, `https://jobs.workable.com/api/v1/jobs?query=${encodeURIComponent(k)}&location=${encodeURIComponent(p)}`).catch(() => ({}));
     return (d.jobs || []).map(j => ({ j, place: p }));
   }));
@@ -402,11 +354,13 @@ async function workableSearch(env, q) {
     const et = lower(j.employmentType || ''), lv = levelOfTitle(j.title || '');
     return { id: 'wk:' + j.id, source: 'workable', title: decode(j.title || ''), co: decode((j.company && j.company.title) || ''), loc, desc, url: j.url || '', created: j.created || '', level: lv,
       type: /intern/.test(et) || /\bintern/i.test(j.title || '') ? 'internship' : /part/.test(et) ? 'part-time' : /contract|freelance/.test(et) ? 'contract' : /temp/.test(et) ? 'temporary' : /full/.test(et) ? 'full-time' : '',
-      us, rel: relevance((j.title || '') + ' ' + desc, q.keywords) + 2 * relevance(j.title || '', q.keywords) + (wantEntry && lv === 'entry' ? 2 : 0) };
-  }).filter(x => x.us && x.title && /^https:\/\//.test(x.url) && x.rel > 0 && (!q.levels.length || !x.level || q.levels.includes(x.level)) && (q.remote || !/; Remote$/.test(x.loc)))
-    .sort((a, b) => b.rel - a.rel).slice(0, 30).map(({ us, ...x }) => x);
+      us, base: relevance((j.title || '') + ' ' + desc, q.match),
+      rel: relevance((j.title || '') + ' ' + desc, q.keywords) + 2 * relevance(j.title || '', q.keywords) + (wantEntry && lv === 'entry' ? 2 : 0) };
+  }).filter(x => x.us && x.title && /^https:\/\//.test(x.url) && x.base > 0 && (!q.levels.length || !x.level || q.levels.includes(x.level)) && (q.remote || !/; Remote$/.test(x.loc)))
+    .sort((a, b) => b.rel - a.rel).slice(0, own ? 40 : 30).map(({ us, base, ...x }) => x);
 }
 
+const MATCH_STOP = new Set(['intern', 'interns', 'internship', 'internships', 'entry level', 'entry-level', 'junior', 'assistant', 'associate', 'student', 'students', 'part time', 'part-time', 'full time', 'full-time', 'remote', 'contract', 'temporary', 'new grad', 'graduate', 'trainee', 'apprentice', 'job', 'jobs', 'work']);
 async function search(req, env, ip) {
   const b = await readBody(req, 6000);
   const arr = (v, n, m) => (Array.isArray(v) ? v : []).map(x => strip(str(x, m))).filter(Boolean).slice(0, n);
@@ -419,18 +373,24 @@ async function search(req, env, ip) {
     types: arr(b.types, 6, 20),
     boards: Array.isArray(b.boards) ? b.boards.filter(x => Array.isArray(x) && TOKEN_OK[x[0]] && TOKEN_OK[x[0]].test(String(x[1])))
       .slice(0, 26).map(x => [x[0], ['greenhouse', 'lever'].includes(x[0]) ? String(x[1]).toLowerCase() : String(x[1]), strip(str(x[2], 40)) || String(x[1])]) : null,
+    part: ['boards', 'feeds'].includes(b.part) ? b.part : '',
     fallback: [],
   };
+  // Words like "intern" or "assistant" describe the job type, not the field, so they can't make a job count as a match on their own.
+  q.match = q.keywords.filter(k => !MATCH_STOP.has(k));
+  if (!q.match.length) q.match = q.keywords;
   const key = 'search:' + JSON.stringify(q);
   const cached = await cacheGet(env, key);
   if (cached) return json({ ...cached, cached: true });
   // Each visitor: 15 searches per hour. Repeats served from saved results don't count.
-  if (limited(ip, 'search', 15, 60 * 60e3)) return json({ error: 'too_many' }, 429);
+  // A split search sends two requests (boards + feeds); each half has its own counter so one search still counts once.
+  if (limited(ip, 'search' + (q.part === 'feeds' ? ':feeds' : ''), 15, 60 * 60e3)) return json({ error: 'too_many' }, 429);
   let company = [], hima = [], wk = [];
+  const feeds = q.part !== 'boards', boards = q.part !== 'feeds';
   await Promise.all([
-    workableSearch(env, q).then(r => { wk = r; }).catch(() => {}),
-    q.remote ? himalayasSearch(env, q).then(r => { hima = r; }).catch(() => {}) : null,
-    boardSearch(env, q).then(r => { company = r; }).catch(() => {})
+    feeds ? workableSearch(env, q).then(r => { wk = r; }).catch(() => {}) : null,
+    feeds && q.remote ? himalayasSearch(env, q).then(r => { hima = r; }).catch(() => {}) : null,
+    boards ? boardSearch(env, q).then(r => { company = r; }).catch(() => {}) : null
   ]);
   const seen = new Set(), results = [];
   for (const x of [...company, ...wk, ...hima]) { const k = lower(x.title + '|' + x.co); if (!seen.has(k)) { seen.add(k); results.push(x); } }

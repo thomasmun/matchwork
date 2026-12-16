@@ -148,11 +148,38 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 .logo i{width:22px;height:22px;border-radius:7px;border:2.5px solid var(--acc);display:grid;place-items:center}.logo i::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--green)}
 .tnav{display:flex;gap:4px}.tnav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--mute);font-size:14px;font-weight:500}.tnav a:hover{color:var(--ink);background:var(--p2)}.tnav a[aria-current=page]{color:var(--ink);background:var(--p2)}
 @media(max-width:640px){.tnav{display:none}}
+.bnav{display:none}
+@media(max-width:640px){
+ .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(247,246,243,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+ .bnav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:10px;text-decoration:none;color:var(--mute);font-size:12px;font-weight:500;position:relative}
+ .bnav a svg{width:22px;height:22px}
+ .bnav a[aria-current=page]{color:var(--acc);background:var(--accbg)}
+ .bnav .nb{position:absolute;top:2px;left:calc(50% + 6px)}
+ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+}
+/* once there are results, the radar art steps aside on small screens so the first match is visible sooner */
+@media(max-width:860px){body.hasres .radarbg{display:none}body.hasres .log:not(.live){display:none}}
+/* first-visit intro */
+.intro{position:relative;overflow:hidden;padding:30px 28px;margin:26px 0 6px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:860px){.intro{grid-template-columns:minmax(0,1fr);padding:22px 18px;gap:20px}}
+.intro .eyebrow{font:600 12.5px/1.2 Inter,system-ui,sans-serif;color:var(--green);letter-spacing:.02em;margin-bottom:10px}
+.intro h1{font-size:clamp(28px,4.2vw,42px);line-height:1.08;letter-spacing:-.03em}
+.intro h1 em{font-style:normal;color:var(--acc)}
+.intro p.lead{font-size:16px;color:var(--mute);margin:14px 0 0;max-width:52ch}
+.intro .acts{margin-top:20px}.intro .acts .btn{min-height:46px;padding:0 20px;font-size:15px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:st}
+.steps li{counter-increment:st;display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start;background:var(--p2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.steps li::before{content:counter(st);width:30px;height:30px;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.steps b{display:block;font-size:15px}.steps span{font-size:13.5px;color:var(--mute)}
+.honest{grid-column:1/-1;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+.honest span::before{content:"✓ ";color:var(--green);font-weight:700}
+#rUse{margin-top:8px}
 </style>
 <header class="top"><div class="wrap"><a class="logo" href="#dashboard"><i></i>Matchwork</a>
 <nav class="tnav"><a href="#dashboard" id="navDash">Dashboard</a><a href="#edit" id="navEdit">Edit search</a><a href="#tracker" id="navTrack">Tracker<span class="nb" id="nTrack" hidden></span></a></nav>
 <a class="btn" href="#edit-details" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
 </div></header>
+<nav class="bnav" aria-label="Sections"><a href="#dashboard" data-nav="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>Matches</a><a href="#edit" data-nav="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Search</a><a href="#tracker" data-nav="track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Tracker<span class="nb" id="nTrack2" hidden></span></a></nav>
 
 <main id="viewTrack" hidden><div class="wrap">
  <div class="ehead"><a class="back" href="#dashboard" aria-label="Back to dashboard"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></a><div><h1>Application tracker</h1><p>Every job you save, and where each application stands. Drag cards between columns or use the menu.</p></div></div>
@@ -201,6 +228,20 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 </style>
 <div class="wrap">
+<section class="panel intro" id="intro" hidden aria-labelledby="introT">
+ <div>
+  <div class="eyebrow">Free · No account · Your resume is never stored on a server</div>
+  <h1 id="introT">Real jobs that fit your resume. <em>No made-up claims.</em></h1>
+  <p class="lead">Matchwork reads your resume, searches live openings on company career pages and job boards, and ranks them with rules you can see. Every skill it credits you with is quoted from your resume, and every requirement is quoted from the posting.</p>
+  <div class="acts"><label class="btn pri" for="rFile">Upload your resume</label><button class="btn" type="button" id="tryS2">See an example first</button></div>
+ </div>
+ <ol class="steps">
+  <li><div><b>Add your resume</b><span>PDF, Word or pasted text. It's read, then kept only in your browser.</span></div></li>
+  <li><div><b>Say what you want</b><span>Job type, places, and a focus like marketing or data analysis.</span></div></li>
+  <li><div><b>Get ranked matches</b><span>A score out of 100, what you have, what's missing, and a link straight to the employer.</span></div></li>
+ </ol>
+ <div class="honest"><span>Job details come straight from the source</span><span>Skills must be quoted word for word</span><span>Scores follow fixed, visible rules</span><span>Unbacked AI claims are deleted</span></div>
+</section>
 <h1 class="hello" id="hello">Your job dashboard</h1>
 
 <section class="panel land" aria-label="Today"><div class="radarbg" aria-hidden="true"><i class="sweep"></i><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="49" stroke="rgba(42,91,215,.22)" stroke-width=".8"/><circle cx="50" cy="50" r="34" stroke="rgba(42,91,215,.18)" stroke-width=".7"/><circle cx="50" cy="50" r="19" stroke="rgba(42,91,215,.16)" stroke-width=".7"/><path d="M50 1v98M1 50h98" stroke="rgba(42,91,215,.12)" stroke-width=".6"/><circle cx="50" cy="50" r="2.2" fill="#2a5bd7"/></svg><b style="left:68%;top:26%"></b><b style="left:28%;top:63%"></b><b style="left:73%;top:72%"></b></div>
@@ -268,6 +309,7 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
  <div class="chips" id="rSk"></div>
  <div class="small" style="display:flex;gap:14px;flex-wrap:wrap"><button class="x" type="button" id="rPasteBtn">Paste text instead</button><button class="x" type="button" id="rClear" hidden>Remove resume</button><span id="rSync"></span></div>
  <textarea id="rText" hidden placeholder="Paste your resume text"></textarea>
+ <div id="rUseRow" hidden><button class="btn pri" type="button" id="rUse">Use this resume</button> <span class="small" id="rUseMsg"></span></div>
 </div></section>
 <section class="panel tsum" aria-label="Applications"><div class="tsh"><h3>Applications</h3><a class="x" href="#tracker">Open tracker →</a></div><div id="tSum"></div></section>
 </aside></div>
@@ -395,7 +437,7 @@ footer{border-top:1px solid var(--line);margin-top:46px}
 </style>
 <div class="dv" id="dv" hidden><div class="dvp" role="dialog" aria-modal="true" aria-labelledby="dvT"><div class="dvtop"><span class="logo" style="font-size:16px"><i></i>Matchwork</span><button class="btn" type="button" id="dvX">Close</button></div><div id="dvB"></div></div></div>
 <footer><div class="topo" aria-hidden="true"></div><span class="wm" aria-hidden="true">Matchwork</span><div class="wrap foot"><div><span class="logo" style="font-size:16px"><i></i>Matchwork</span><p style="margin-top:10px;max-width:42ch">Free AI job matching. Listings come from live sources, scores follow visible rules, and every AI claim is checked against the posting.</p></div>
-<div><h4>How it works</h4><p>Skills count only when they're in your resume.</p><p>Scores: skills 40, location 20, eligibility 15, nice-to-haves 10, pay 10, interests 5.</p></div>
+<div><h4>How it works</h4><p>Skills count only when they're in your resume.</p><p>Scores: skills 35, focus 20, location 15, eligibility 10, nice-to-haves 10, pay 5, interests 5.</p><p>Degrees, clearances and licenses are shown as requirements, not skills to build.</p></div>
 <div><h4>About</h4><p>Designed and built by <a href="https://www.linkedin.com/in/thomas-mun-357548299" target="_blank" rel="noopener">Thomas Mun</a></p><p>Jobs from company career pages, <a href="https://jobs.workable.com" target="_blank" rel="noopener">Workable</a> and <a href="https://himalayas.app" target="_blank" rel="noopener">Himalayas</a></p><p>Always check details on the employer's posting before applying.</p><p><a href="/test">System check</a>: see which job sources are working right now</p></div></div></footer>
 
 <div class="mdl" id="rvM" hidden><div class="mdp" role="dialog" aria-modal="true" aria-labelledby="rvT">
@@ -421,6 +463,18 @@ const SAMPLE=[
 {id:'s10',type:'contract',title:'Content Writer (Contract)',co:'Lattice Media',city:'Remote',mode:'Remote',pay:28,dl:'2027-03-31',years:['any'],req:['content writing','seo'],nice:['wordpress'],text:'Lattice Media is hiring a remote Content Writer on contract. Pay: $28/hour. Apply by March 31, 2027. Required: content writing and SEO. Nice to have: WordPress.'},
 {id:'s11',type:'full-time',title:'Junior Mechanical Engineer',co:'Bluecrest Systems',city:'Phoenix, AZ',mode:'On-site',pay:34,dl:'2027-04-15',years:['senior','graduate'],req:['solidworks','cad','matlab'],nice:['lean six sigma'],text:'Bluecrest Systems is hiring a full-time Junior Mechanical Engineer in Phoenix, AZ (on-site), starting June 2027. Pay: $34/hour. Apply by April 15, 2027. Open to seniors and graduates. Required: SolidWorks, CAD and MATLAB. Nice to have: Lean Six Sigma.'},
 {id:'s12',type:'part-time',title:'HR Assistant',co:'Pinecone Coffee',city:'Remote',mode:'Remote',pay:19,dl:'2027-02-20',years:['any'],req:['recruiting','microsoft office'],nice:['payroll'],text:'Pinecone Coffee is hiring a remote part-time HR Assistant. Pay: $19/hour. Apply by February 20, 2027. Open to students of any year. Required: recruiting support and Microsoft Office. Nice to have: payroll.'}];
+// Example mode scores the sample listings against this made-up resume, so the demo shows what a good match looks like
+const SAMPLE_R=`Jordan Lee
+Richmond, VA · jordan.lee@example.com
+EDUCATION
+State University, B.A. Communication Studies, expected May 2028
+EXPERIENCE
+Social Media Intern, Campus Bookstore, Aug 2025 – Present
+• Grew Instagram followers 35% in one semester with weekly Reels
+• Wrote copywriting for 50+ posts and designed graphics in Canva
+• Tracked results in Google Analytics and Microsoft Excel
+SKILLS
+Social media, copywriting, Canva, Google Analytics, Microsoft Excel, video editing, customer service`;
 const TYPES={unspecified:'Type not stated',internship:'Internship','part-time':'Part-time','full-time':'Full-time',contract:'Contract',temporary:'Temporary'};
 const ty=L=>L.type||'internship';
 const DEF={v:2,year:'',cities:'',remote:true,pay:0,extra:'',int:'',focus:'',types:[],levels:[],arr:'remoteok',coOff:[],coAdd:[]};
@@ -463,12 +517,16 @@ const mig=o=>{o=o||{};if(o.v===2)return{...DEF,...o,types:Array.isArray(o.types)
 P=mig(P);let RS=load('mw-rs',[]),RI=load('mw-ri',[]);
 const mySkills=()=>[...new Set([...RS,...list(P.extra)])].filter(realSkill);
 const focusW=()=>norm(P.focus||'').split(/[ ,;]+/).filter(w=>w.length>2&&!['and','the','for','with'].includes(w));
-const myInts=()=>[...new Set([...list(P.int),...RI,...focusW()])];
+const myInts=()=>[...new Set([...list(P.int),...RI])];
 const all=()=>F.length?F:(SHOWS?SAMPLE:[]);
 const sentence=(t,kw)=>{if(!kw)return'';const ss=t.split(/(?<=[.!?])\s+|\n+/);return(ss.find(s=>norm(s).includes(norm(kw)))||'').trim()};
 const clip=s=>s.length>170?s.slice(0,167)+'…':s;
 const wordIn=(t,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'([^a-z0-9]|$)').test(t);
-function inResume(skill){const t=norm(R);if(!t)return'';const hit=[skill,...Object.keys(SYN).filter(k=>SYN[k]===skill)].find(a=>wordIn(t,a));return hit?(sentence(R,hit)||hit):''}
+const demo=()=>SHOWS&&!F.length;
+const RT=()=>R||(demo()?SAMPLE_R:'');
+function inResume(skill){const T=RT(),t=norm(T);if(!t)return'';const hit=[skill,...Object.keys(SYN).filter(k=>SYN[k]===skill)].find(a=>wordIn(t,a));return hit?(sentence(T,hit)||hit):''}
+// Shown in the main list only when nothing argues against it; the rest sit behind "Show hidden"
+const hiddenWhy=r=>r.closed||!r.elig||r.tooMuch||r.offFocus||r.unknownType;
 const fits=L=>{const k=P.types.filter(t=>t!=='remote');return(!k.length||ty(L)==='unspecified'||k.includes(ty(L)))&&arrOk(L)};
 
 const LV=['entry','mid','senior'],LVN={entry:'Entry level',mid:'Mid level',senior:'Senior level'};
@@ -489,8 +547,25 @@ function yearsAsked(L){if(L._yrs!==undefined)return L._yrs;let mx=0;
   mx=Math.max(mx,n)}
  return L._yrs=mx}
 const LVMAX={entry:2,mid:6,senior:99};
+// Degrees, clearances, licenses and work authorization are requirements you either meet or don't, not skills to "build",
+// so they're shown separately and left out of skill scores and resume advice.
+const CRED=/\b(degrees?|bachelor'?s?|master'?s?|mba|ph\.?d|doctorate|diploma|ged|clearance|ts\/sci|citizens?(hip)?|green card|work authori[sz]ation|authori[sz]ed to work|visa|sponsorship|licen[sc]e[sd]?|cpa|rn|enrolled|enrollment|gpa|graduat\w*|background check|drug (test|screen)\w*|driver'?s?|age)\b/i;
+const uniq=a=>[...new Set(a)];
+function skillsOf(L){const all=uniq((L.req||[]).map(norm)).filter(realSkill),nice0=uniq((L.nice||[]).map(norm)).filter(realSkill);
+ const creds=uniq([...all,...nice0].filter(s=>CRED.test(s))),req=all.filter(s=>!CRED.test(s)),nice=nice0.filter(s=>!CRED.test(s)&&!req.includes(s));
+ return{req,nice,creds}}
+// The focus ("marketing, social media") is matched against the job title first, then the description
+function focusTerms(){const out=new Set();
+ for(const f of String(P.focus||'').split(/[,;]/).map(norm).filter(x=>x.length>1)){out.add(f);const k=Object.keys(FSYN).find(k=>norm(k)===f);(k?FSYN[k]:[]).forEach(w=>out.add(norm(w)))}
+ return[...out]}
+function focusOf(L){const own=String(P.focus||'').split(/[,;]/).map(norm).filter(x=>x.length>1);
+ if(!own.length||demo())return{pts:20,hit:'none'};
+ if(focusTerms().some(w=>hasWord(L.title,w)))return{pts:20,hit:'title'};
+ const d=norm(String(L.desc||L.text||'').slice(0,4000));
+ const n=own.reduce((a,w)=>a+(d.match(new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'s?(?=[^a-z0-9]|$)','g'))||[]).length,0);
+ return n>=2?{pts:10,hit:'desc'}:{pts:0,hit:'off'}}
 function score(L){
- const sk=mySkills(),req=L.req.map(norm).filter(realSkill),nice=L.nice.map(norm).filter(realSkill),cities=cityKeys();
+ const sk=mySkills(),{req,nice,creds}=skillsOf(L),cities=cityKeys(),fo=focusOf(L);
  const ok=r=>sk.includes(r)||!!inResume(r);
  const got=req.filter(ok),miss=req.filter(r=>!ok(r)),ng=nice.filter(ok),fromR=[...got,...ng].filter(r=>!sk.includes(r));
  const city=norm(L.city.split(',')[0]);
@@ -498,17 +573,19 @@ function score(L){
  const elig=!P.year||L.years.includes('any')||L.years.includes(P.year),closed=L.dl&&L.dl<TODAY;
  const ints=myInts().filter(i=>hasWord(L.text,i));
  const parts=[
-  ['Required skills',40,req.length?Math.round(40*got.length/req.length):0,sentence(L.text,'required')],
-  ['Location',20,locOk?20:0,sentence(L.text,remote?'remote':city)],
-  ['Eligibility',15,elig?15:0,sentence(L.text,'open to')],
+  ['Required skills',35,req.length?Math.round(35*got.length/req.length):0,sentence(L.text,'required')],
+  [fo.hit==='none'?'Focus (none set)':'Fits your focus',20,fo.pts,''],
+  ['Location',15,locOk?15:0,sentence(L.text,remote?'remote':city)],
+  ['Eligibility',10,elig?10:0,sentence(L.text,'open to')],
   ['Nice-to-haves',10,nice.length?Math.round(10*ng.length/nice.length):0,sentence(L.text,'nice to have')||sentence(L.text,'plus')],
-  ['Pay',10,L.pay>=+P.pay&&L.pay>0?10:L.pay>0?4:0,sentence(L.text,L.pay>0?'$':'unpaid')],
+  ['Pay',5,L.pay>=+P.pay&&L.pay>0?5:L.pay>0?2:0,sentence(L.text,L.pay>0?'$':'unpaid')],
   ['Interests',5,ints.length?5:0,'']];
  const yrs=yearsAsked(L),yl=yrs>=5?'senior':yrs>=3?'mid':'',tl=L.level||levelOf(L.title);
  const lvl=[tl,yl].filter(Boolean).sort((a,b)=>LV.indexOf(b)-LV.indexOf(a))[0]||'',want=wantLevels(),dist=lvl&&want.length?Math.min(...want.map(w=>Math.abs(LV.indexOf(w)-LV.indexOf(lvl)))):0;
  const levelOff=dist===0?0:dist===1?20:40,raw=parts.reduce((a,p)=>a+p[2],0);
  const tooMuch=!!(yrs&&want.length&&yrs>Math.max(...want.map(w=>LVMAX[w]||99)));
- return{L,total:Math.max(0,raw-levelOff),parts,got,miss,elig,closed,locOk,fromR,lvl,levelOff,want,yrs,tooMuch};
+ const offFocus=fo.hit==='off',unknownType=ty(L)==='unspecified'&&P.types.length>0;
+ return{L,total:Math.max(0,raw-levelOff),parts,got,miss,elig,closed,locOk,fromR,lvl,levelOff,want,yrs,tooMuch,req,nice,creds,offFocus,unknownType,focusHit:fo.hit};
 }
 
 async function api(path,body){
@@ -545,14 +622,27 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
 const hid=s=>{let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))|0;return'f'+(x>>>0).toString(36)};
 const CATS=['Software Engineering','Data and Analytics','Data Science','Design','Design and UX','Marketing','Advertising and Marketing','Marketing and Communications','Media, PR, and Communications','Writing and Editing','Social Media and Community','Sales','Account Management','Business Operations','Project Management','Product Management','Customer Service','Education','Healthcare','Accounting and Finance','Human Resources and Recruitment','Legal Services','Management','Retail','Science and Engineering','Computer and IT','Arts','Creative and Design'];
 const mapType2=t=>/\bintern/i.test(t)?'internship':/part[- ]?time/i.test(t)?'part-time':/\bcontract/i.test(t)?'contract':/\b(temporary|temp|seasonal)\b/i.test(t)?'temporary':'unspecified';
-const payFromText=d=>{const m=String(d||'').replace(/,/g,'').match(/\$\s?(\d{2,6}(?:\.\d{1,2})?)\s*(?:k\b)?(?:\s*(?:-|–|to)\s*\$?\s?(\d{2,6}(?:\.\d{1,2})?)\s*(?:k\b)?)?\s*(?:\/|per|an|a)?\s*(hour|hr|year|yr|annually|annum)/i);
- if(!m)return null;let lo=+m[1],hi=m[2]?+m[2]:lo;const unit=m[3].toLowerCase(),hourly=/^h/.test(unit);
- if(!hourly&&lo<1000){lo*=1000;hi*=1000}const f=n=>'$'+Math.round(n).toLocaleString('en-US');
- return{text:`${f(lo)}${hi!==lo?' - '+f(hi):''} ${hourly?'an hour':'a year'}`,hourly:hourly?lo:Math.round(lo/2080*100)/100}};
+// Pay is read from the posting. Benefit amounts ("Fertility HRA up to $10,000 per year"), company figures and bonuses are skipped,
+// and lines that talk about pay are preferred. Monthly and weekly rates are kept as they're written.
+const PAY_SKIP=/(hra|fertility|401|reimburs|allowance|wellness|learning|education|tuition|gym|budget|bonus|relocation|signing|referral|credit|insurance|annualized|spend|raised|revenue|funding|valuation|billion|million|customers|donat|lifetime|equity|stock|per employee)/i;
+const PAY_WORD=/(pay|salary|compensation|comp\b|rate|wage|base|range|hourly|monthly|weekly|stipend|earn|usd)/i;
+const PAY_PER={h:1,w:40,m:173.33,y:2080};
+const payUnit=u=>{u=String(u||'').toLowerCase();return/^(h|hr)/.test(u)?'h':/^(w|wk)/.test(u)?'w':/^(mo|month)/.test(u)?'m':/^(y|yr|ann)/.test(u)?'y':''};
+const payFromText=d=>{const t=String(d||'').replace(/(\d),(\d{3})/g,'$1$2'),cands=[];
+ const NUM='\\$\\s?(\\d{2,6}(?:\\.\\d{1,2})?)\\s*(k\\b)?';
+ const after=new RegExp(NUM+'(?:\\s*(?:-|–|to)\\s*\\$?\\s?(\\d{2,6}(?:\\.\\d{1,2})?)\\s*(k\\b)?)?\\s*(?:usd)?\\s*(?:\\/|per|an|a|each)?\\s*(hour|hr|week|wk|month|mo\\b|year|yr|annually|annum)','gi');
+ const before=new RegExp('\\b(hourly|weekly|monthly|annual|yearly)\\s+(?:rate|pay|salary|stipend|compensation|wage|base)[^$\\n]{0,60}'+NUM+'(?:\\s*(?:-|–|to)\\s*\\$?\\s?(\\d{2,6}(?:\\.\\d{1,2})?)\\s*(k\\b)?)?','gi');
+ let m;while((m=after.exec(t)))cands.push({i:m.index,lo:+m[1]*(m[2]?1000:1),hi:m[3]?+m[3]*(m[4]||m[2]?1000:1):0,u:payUnit(m[5])});
+ while((m=before.exec(t)))cands.push({i:m.index,lo:+m[2]*(m[3]?1000:1),hi:m[4]?+m[4]*(m[5]||m[3]?1000:1):0,u:payUnit(m[1]),pref:1});
+ const ok=cands.map(c=>{const ctx=t.slice(Math.max(0,c.i-90),c.i);if(c.u==='y'&&c.lo<1000){c.lo*=1000;if(c.hi&&c.hi<1000)c.hi*=1000}
+  c.hourly=c.lo/PAY_PER[c.u];c.skip=PAY_SKIP.test(ctx.slice(-60))||/up to\s*$/i.test(ctx)||c.hourly<7||c.hourly>300||!c.u;c.pref=c.pref||PAY_WORD.test(ctx);return c}).filter(c=>!c.skip);
+ const best=ok.find(c=>c.pref)||ok[0];if(!best)return null;
+ const f=n=>'$'+Math.round(n).toLocaleString('en-US'),per={h:'an hour',w:'a week',m:'a month',y:'a year'}[best.u];
+ return{text:`${f(best.lo)}${best.hi&&best.hi!==best.lo?' - '+f(best.hi):''} ${per}`,hourly:Math.round(best.hourly*100)/100}};
 let finding=false;
 async function findJobs(){
  const m=$('fMsg'),log=$('fLog');if(finding)return;
- if(!R){m.textContent='Add your resume in step 1 first.';$('drop').classList.add('need');return}
+ if(!R){m.textContent='Add your resume first: upload it or paste the text under Resume review.';$('drop').classList.add('need');$('drop').scrollIntoView({behavior:'smooth',block:'center'});return}
  if(!P.types.length){m.textContent='Pick at least one job type first.';location.hash='#edit-role';return}
  if(coolLeft()>0){m.textContent=`Matchwork's job source is cooling down. Try again in about ${Math.ceil(coolLeft()/60e3)} minute${coolLeft()>60e3?'s':''}.`;return}
  finding=true;$('fGo').disabled=true;$('fGo').textContent='Matchwork is searching…';$('fGo').classList.add('busy');if(P.types.length)$('board').innerHTML=Array.from({length:4},(_,i)=>`<article class="card sk" style="--i:${i}"><div class="ctop"><div class="ring lo" style="--p:0"><span></span></div><div style="flex:1;display:grid;gap:10px"><div class="bar" style="width:70%"></div><div class="bar" style="width:40%"></div></div></div><div class="bar" style="width:85%"></div><div class="bar" style="width:55%"></div></article>`).join('');log.innerHTML='';log.classList.add('live');m.textContent='';
@@ -571,15 +661,30 @@ async function findJobs(){
  if(!kw.length)kw=[kinds[0]||'assistant'];
  const where=places.length?places.slice(0,3).join(', ')+(rOk?' + remote':''):'anywhere in the US'+(rOk?' + remote':'');
  const li=step(`Searching company career pages and job boards for ${kw.slice(0,3).join(', ')} · ${where}`);
- let got=[],stop='';
- try{const j=await api('/api/search',{keywords:kw,categories:cats,levels:wantLevels(),places:places.slice(0,5),remote:rOk,types:kinds,boards:pickBoards([...kw,...cats])});
-  got=Array.isArray(j.results)?j.results:[];const c=j.counts||{};FBL=(Array.isArray(j.fallback)?j.fallback:[]).filter(x=>x&&/^https:\/\//.test(x.link)).slice(0,6);save('mw-fbl',FBL);
-  li.textContent+=` · ${c.company||0} from company sites, ${c.workable||0} from Workable${rOk?`, ${c.himalayas||0} remote from Himalayas`:''}`}
- catch(e){const c=e&&e.code;
-  if(c==='rate_limited'){save('mw-cool',Date.now()+15*60e3);li.textContent+=' · job source busy';stop='limit'}
-  else if(c==='too_many'){li.textContent+=' · hourly limit reached';stop='slow'}
-  else li.textContent+=' · search failed'}
- if(!got.length)return done(stop==='limit'?'The job source is busy right now. Try again in about 15 minutes.':stop==='slow'?'You\'ve used your 15 searches for this hour. Try again later, or look through the matches you already have.':'No openings came back. Try more places, another job type, or a different focus.');
+ // The search runs as two requests at once: job boards (Workable, Himalayas) and company career pages.
+ // Each gets its own allowance of outside requests, so more openings come back, and whichever finishes first shows right away.
+ const body={keywords:kw,categories:cats,levels:wantLevels(),places:places.slice(0,5),remote:rOk,types:kinds,boards:pickBoards([...kw,...cats])};
+ let got=[],stop='';const seen=new Set(),counts={company:0,workable:0,himalayas:0};FBL=[];
+ const favs=(P.coAdd||[]).map(b=>norm(b[2])),now=Date.now();
+ const withDict=ex=>{for(const x of got){const e=ex[x.id];if(e&&(e.req.length||e.nice.length))continue;const f=dictSkills(x.title+'. '+(x.desc||''));if(f.req.length||f.nice.length)ex[x.id]={...(e||{years:['any']}),req:f.req.slice(0,10),nice:f.nice.slice(0,6),dict:true}}return ex};
+ const build=ex=>got.map((x,i)=>{const e=ex[x.id]||{},desc=x.desc||'',pay=payFromText(desc),blob=x.title+' '+x.loc;
+  return{id:'a'+hid(x.id),rank:i,at:now,src:['himalayas','workable'].includes(x.source)?x.source:'company',url:x.url,title:x.title,co:x.co||'Company not listed',city:x.loc||'Location not stated',posted:x.created||'',
+   mode:/remote|flexible/i.test(blob)?'Remote':/hybrid/i.test(blob+' '+desc.slice(0,600))?'Hybrid':'On-site',type:x.type||mapType2(x.title),level:x.level||'',pay:pay?pay.hourly:0,payText:pay?pay.text:'Pay not stated',
+   dl:'',years:e.years||['any'],req:e.req||[],nice:e.nice||[],dict:!!e.dict,fav:favs.some(f=>f&&(norm(x.co)===f||norm(x.co).startsWith(f))),detail:!!desc,desc,site:'',
+   text:[`${x.title} at ${x.co}.`,`Location: ${x.loc}.`,desc].filter(Boolean).join('\n')}});
+ const tally=()=>`${counts.company} from company sites, ${counts.workable} from Workable${rOk?`, ${counts.himalayas} remote from Himalayas`:''}`;
+ const part=name=>api('/api/search',{...body,part:name}).then(j=>{
+   for(const x of Array.isArray(j.results)?j.results:[]){const k=norm(x.title+'|'+x.co);if(!seen.has(k)){seen.add(k);got.push(x)}}
+   const c=j.counts||{};for(const k in counts)counts[k]+=c[k]||0;
+   FBL=[...FBL,...(Array.isArray(j.fallback)?j.fallback:[]).filter(x=>x&&/^https:\/\//.test(x.link))].slice(0,6);save('mw-fbl',FBL);
+   li.textContent=liBase+' · '+tally();
+   // Show what's in so far (skills from Matchwork's skill list); the AI reading below refines it
+   if(got.length){F=build(withDict({}));FT=now;SHOWS=false;render()}
+  }).catch(e=>{const c=e&&e.code;if(c==='rate_limited'){save('mw-cool',Date.now()+15*60e3);stop='limit'}else if(c==='too_many')stop=stop||'slow'});
+ const liBase=li.textContent;
+ await Promise.all([part('feeds'),part('boards')]);
+ if(!got.length){li.textContent=liBase+(stop==='limit'?' · job source busy':stop==='slow'?' · hourly limit reached':' · nothing found');
+  return done(stop==='limit'?'The job source is busy right now. Try again in about 15 minutes.':stop==='slow'?'You\'ve used your 15 searches for this hour. Try again later, or look through the matches you already have.':'No openings came back. Try more places, another job type, or a different focus.')}
  const kwr=[...mySkills(),...focusW(),...kw];const rel=x=>kwr.filter(w=>hasWord(x.title+' '+x.desc,w)).length;
  const top=[...got].filter(x=>x.desc&&x.desc.length>80).sort((a,b)=>rel(b)-rel(a)).slice(0,32),ex={};
  step(`Reading ${top.length} full job descriptions`);
@@ -592,15 +697,8 @@ async function findJobs(){
    const yrs=it.years&&typeof it.years.quote==='string'&&has(t,it.years.quote)?[].concat(it.years.value).map(norm).filter(v=>['freshman','sophomore','junior','senior','graduate','any'].includes(v)):[];
    ex[x.id]={req:sk(it.required),nice:sk(it.nice),years:yrs.length?yrs:['any']}}}}
  catch(e){}
- // Backup: any job the AI missed gets skills found word-for-word in its description
- for(const x of got){const e=ex[x.id];if(e&&(e.req.length||e.nice.length))continue;const f=dictSkills(x.title+'. '+x.desc);if(f.req.length||f.nice.length)ex[x.id]={...(e||{years:['any']}),req:f.req.slice(0,10),nice:f.nice.slice(0,6),dict:true}}
  step('Ranking your matches');
- const now=Date.now();
- const favs=(P.coAdd||[]).map(b=>norm(b[2]));F=got.map((x,i)=>{const e=ex[x.id]||{},pay=payFromText(x.desc),blob=x.title+' '+x.loc;
-  return{id:'a'+hid(x.id),rank:i,at:now,src:['himalayas','workable'].includes(x.source)?x.source:'company',url:x.url,title:x.title,co:x.co||'Company not listed',city:x.loc||'Location not stated',posted:x.created||'',
-   mode:/remote|flexible/i.test(blob)?'Remote':/hybrid/i.test(blob+' '+x.desc.slice(0,600))?'Hybrid':'On-site',type:x.type||mapType2(x.title),level:x.level||'',pay:pay?pay.hourly:0,payText:pay?pay.text:'Pay not stated',
-   dl:'',years:e.years||['any'],req:e.req||[],nice:e.nice||[],dict:!!e.dict,fav:favs.some(f=>f&&(norm(x.co)===f||norm(x.co).startsWith(f))),detail:!!x.desc,desc:x.desc,site:'',
-   text:[`${x.title} at ${x.co}.`,`Location: ${x.loc}.`,x.desc].filter(Boolean).join('\n')}});
+ F=build(withDict(ex));
  FT=now;SHOWS=false;P.fs=sig();saveP();save('mw-found',F);save('mw-found-at',FT);
  render();
  done(`Found ${F.length} openings from company career pages and job boards.`,true);
@@ -617,10 +715,10 @@ function openDetail(id){
  <div class="chips">${[TYPES[ty(L)]||ty(L),L.city===L.mode||(L.mode==='Remote'&&/remote|flexible/i.test(L.city))?L.city:L.city+' · '+L.mode,L.payText||'',L.dl?'Apply by '+fmtD(L.dl):'',L.posted&&pdate(L.posted)?'Posted '+ago(pdate(L.posted)):''].filter(Boolean).map(c=>`<span class="chip">${esc(c)}</span>`).join('')}${r.closed?'<span class="chip w">Closed</span>':''}${!r.elig?'<span class="chip w">Not your class year</span>':''}</div>
  <div class="acts">${L.src?`<a class="btn pri" href="${esc(ap.href)}" target="_blank" rel="noopener">${esc(ap.label)} →</a><a class="btn" href="${esc(careersOf(L).href)}" target="_blank" rel="noopener">${esc(careersOf(L).label)}</a>`:'<span class="chip">Sample listing · fictional company</span>'}</div>
  ${r.levelOff?`<div class="chip w" style="display:inline-block;margin-top:10px">${esc(LVN[r.lvl])} role: ${r.levelOff} points off, since you're looking for ${esc(r.want.map(w=>LVN[w].toLowerCase()).join(' or '))} work</div>`:''}
- <div class="dvs"><b>${r.total}</b><span class="mute">Matchwork score out of 100 · ${L.req.length?`you have ${r.got.length} of ${L.req.length} required skills`:'no required skills listed'}</span></div>
+ <div class="dvs"><b>${r.total}</b><span class="mute">Matchwork score out of 100 · ${r.req.length?`you have ${r.got.length} of ${r.req.length} required skills`:'no required skills listed'}</span></div>
  <div class="bars">${r.parts.map(p=>`<div class="bar"><span>${p[0]}</span><i><span style="width:${p[2]/p[1]*100}%"></span></i><em>${p[2]} / ${p[1]}</em></div>`).join('')}</div>
  ${r.miss.length?`<div class="mute" style="font-size:14px">Missing: ${esc(r.miss.join(', '))}</div>`:''}
- <div class="box"><h3>Your fit for this role</h3>${L.req.length?`<div style="font-size:15px">${r.got.length?`<div><b style="font-weight:500">Strongest:</b> ${esc(r.got.join(', '))}</div>`:''}${r.miss.length?`<div style="margin-top:6px"><b style="font-weight:500">Improve:</b> ${esc(r.miss.join(', '))}</div>`:'<div style="margin-top:6px">You have every required skill listed.</div>'}${L.nice.filter(s=>!haveSkill(s)).length?`<div class="mute" style="margin-top:6px">Bonus skills to add: ${esc(L.nice.filter(s=>!haveSkill(s)).join(', '))}</div>`:''}</div>`:'<div class="mute">This listing doesn\'t name required skills, so Matchwork can\'t compare them. Read the role below.</div>'}<div style="margin-top:12px">${dateChips(L,r)}</div></div>
+ <div class="box"><h3>Your fit for this role</h3>${r.creds.length?`<div class="chip w" style="margin-bottom:10px;white-space:normal">Requires: ${esc(r.creds.join(', '))}. Check you meet this before applying.</div>`:''}${r.req.length?`<div style="font-size:15px">${r.got.length?`<div><b style="font-weight:500">Strongest:</b> ${esc(r.got.join(', '))}</div>`:''}${r.miss.length?`<div style="margin-top:6px"><b style="font-weight:500">Improve:</b> ${esc(r.miss.join(', '))}</div>`:'<div style="margin-top:6px">You have every required skill listed.</div>'}${r.nice.filter(s=>!haveSkill(s)).length?`<div class="mute" style="margin-top:6px">Bonus skills to add: ${esc(r.nice.filter(s=>!haveSkill(s)).join(', '))}</div>`:''}</div>`:'<div class="mute">This listing doesn\'t name required skills, so Matchwork can\'t compare them. Read the role below.</div>'}<div style="margin-top:12px">${dateChips(L,r)}</div></div>
  <div class="box"><h3>Why it fits</h3><div class="mute" style="font-size:15px">Matchwork's AI explains this match using only quotes from the posting and your resume. Lines it can't back up are deleted.</div><div class="acts"><button class="btn" type="button" data-ex="${esc(L.id)}" ${S?'':'disabled'}>Explain this match</button></div><div class="ai" id="ai-${esc(L.id)}"></div></div>
  <h3 style="font-size:24px;font-weight:400;margin:26px 0 10px">The role</h3>
  <div class="desc" id="dDesc"></div>`;
@@ -659,8 +757,9 @@ function dateChips(L,r){const p=pdate(L.posted);let c='';
  return `<div class="dates">${p?`<span class="dl">Posted ${ago(p)}</span>`:''}${c}</div>`}
 function card(r,i){
  const L=r.L,ap=applyOf(L),pay=L.payText?L.payText:L.pay>0?'$'+L.pay+'/hr':'Unpaid';
- const why=L.req.length?`<div class="why">${r.got.length?`<b>You have:</b> ${esc(r.got.slice(0,4).join(', '))}`:'<b>None of the listed skills yet</b>'}${r.miss.length?`<div class="m">Missing: ${esc(r.miss.slice(0,3).join(', '))}</div>`:''}${L.dict?'<div class="m" style="font-size:12px">Skills found word for word in the posting</div>':''}</div>`:(L.detail?'<div class="why m">This posting doesn\'t name specific skills. Open it to read the full role.</div>':'<div class="why m">Full description not loaded yet. Open the posting to see what it asks for.</div>');
- const dt=dateChips(L,r);const flags=(L.fav?'<span class="chip fav">★ Your company</span>':'')+(r.yrs?`<span class="chip${r.tooMuch?' w':''}">Asks for ${r.yrs}+ years</span>`:'')+(r.levelOff?`<span class="chip w">${esc(LVN[r.lvl])} role</span>`:r.lvl?`<span class="chip">${esc(LVN[r.lvl])}</span>`:'')+(r.closed?'<span class="chip w">Closed</span>':'')+(!r.elig?'<span class="chip w">Not your class year</span>':'')+(!r.locOk?'<span class="chip w">Outside your places</span>':'');
+ const cr=r.creds.length?`<div class="m">Also requires: ${esc(r.creds.slice(0,3).join(', '))}</div>`:'';
+ const why=r.req.length?`<div class="why">${r.got.length?`<b>You have:</b> ${esc(r.got.slice(0,4).join(', '))}`:'<b>None of the listed skills yet</b>'}${r.miss.length?`<div class="m">Missing: ${esc(r.miss.slice(0,3).join(', '))}</div>`:''}${cr}${L.dict?'<div class="m" style="font-size:12px">Skills found word for word in the posting</div>':''}</div>`:(L.detail?`<div class="why m">This posting doesn't name specific skills. Open it to read the full role.${cr}</div>`:'<div class="why m">Full description not loaded yet. Open the posting to see what it asks for.</div>');
+ const dt=dateChips(L,r);const flags=(L.fav?'<span class="chip fav">★ Your company</span>':'')+(r.yrs?`<span class="chip${r.tooMuch?' w':''}">Asks for ${r.yrs}+ years</span>`:'')+(r.levelOff?`<span class="chip w">${esc(LVN[r.lvl])} role</span>`:r.lvl?`<span class="chip">${esc(LVN[r.lvl])}</span>`:'')+(r.closed?'<span class="chip w">Closed</span>':'')+(!r.elig?'<span class="chip w">Not your class year</span>':'')+(!r.locOk?'<span class="chip w">Outside your places</span>':'')+(r.offFocus?'<span class="chip w">Outside your focus</span>':'')+(r.unknownType?'<span class="chip w">Job type not stated</span>':'');
  const best=i===0&&SORT==='match'&&r.total>=60&&!r.closed;
  return `<article class="card${best?' best':''}" style="--i:${Math.min(i||0,10)}">${best?'<span class="ribbon">Best match</span>':''}<div class="ctop"><div class="ring ${r.total>=75?'hi':r.total<45?'lo':''}" style="--p:${r.total}" aria-label="Match score ${r.total} of 100"><span>${r.total}</span></div>
  <div><h3>${esc(L.title)}</h3><div class="co">${esc(L.co)}</div></div></div>
@@ -716,7 +815,7 @@ function renderEdit(){
 }
 
 function dash(){
- const rs=all().map(score).filter(r=>fits(r.L)&&!r.closed&&r.elig&&!r.tooMuch).sort((a,b)=>b.total-a.total);
+ const rs=all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)).sort((a,b)=>b.total-a.total);
  const pl=placesOf(P.cities);
  // summary chips
  const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),`${myBoards().length} companies`];
@@ -729,11 +828,12 @@ function dash(){
  $('topHit').innerHTML=t?`<div class="mono">Top match</div><div class="th">${mono(t.L.co,1)}<div style="flex:1"><h3>${esc(t.L.title)}</h3><div class="co">${esc(t.L.co)} <span class="pct">${t.total}% match</span></div></div></div><div class="cfoot"><button class="btn" type="button" data-open="${esc(t.L.id)}">Details</button>${t.L.src?`<a class="btn pri" href="${esc(applyOf(t.L).href)}" target="_blank" rel="noopener">Apply →</a>`:''}</div>`:'<div class="mono">Top match</div><div class="small">Your best match shows up here after a search.</div>';
  // grade
  const g=$('grade'),pool=reportPool();
- if(R&&pool.length){const cov=pool.reduce((a,r)=>a+r.got.length,0),ask=pool.reduce((a,r)=>a+r.L.req.length,0),pct=Math.round(100*cov/ask);
+ if(R&&pool.length){const cov=pool.reduce((a,r)=>a+r.got.length,0),ask=pool.reduce((a,r)=>a+r.req.length,0),pct=Math.round(100*cov/ask);
   const L=pct>=90?'A':pct>=80?'A-':pct>=70?'B+':pct>=60?'B':pct>=50?'B-':pct>=40?'C+':pct>=30?'C':'D';
   g.className='grade';g.textContent=`Match coverage ${L} · your skills cover ${pct}% of what your top ${pool.length} match${pool.length>1?'es ask':' asks'} for`}
  else{g.className='grade none';g.textContent=R?'Match coverage appears after your first search':'Upload a resume to see how your skills cover your matches'}
  renderEdit();rvCard();renderLinks();trackSum();$('dashg').classList.toggle('fresh',!F.length);
+ const first=!R&&!F.length&&!SHOWS;$('intro').hidden=!first;$('hello').hidden=first;document.body.classList.toggle('hasres',!!F.length);
 }
 const agoTime=ms=>{const m=Math.round((Date.now()-ms)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' hr ago':Math.round(m/1440)+' days ago'};
 
@@ -741,6 +841,7 @@ const agoTime=ms=>{const m=Math.round((Date.now()-ms)/60e3);return m<1?'just now
 function route(){
  const hsh=location.hash.replace('#','');const edit=hsh==='edit'||hsh.startsWith('edit-'),trk=hsh==='tracker';
  $('viewEdit').hidden=!edit;$('viewDash').hidden=edit||trk;$('viewTrack').hidden=!trk;if(trk){renderTrack();window.scrollTo(0,0)}
+ document.querySelectorAll('[data-nav]').forEach(a=>a.setAttribute('aria-current',(a.dataset.nav==='edit'?edit:a.dataset.nav==='track'?trk:!(edit||trk))?'page':'false'));
  $('navDash').setAttribute('aria-current',edit||trk?'false':'page');$('navEdit').setAttribute('aria-current',edit?'page':'false');$('navTrack').setAttribute('aria-current',trk?'page':'false');
  if(edit){const tab=hsh.startsWith('edit-')?hsh.slice(5):'role';
   document.querySelectorAll('[data-tab]').forEach(a=>a.setAttribute('aria-selected',a.dataset.tab===tab));
@@ -851,7 +952,7 @@ function analyze(t){
  sc.skills=Math.max(0,Math.min(100,Math.round(nSkills*100/12))-10*soft.length);
  sc.polish=raw.length<8?null:Math.round(Math.max(0,100-(dateMix?20:0)-(bullets.length&&(avgW<9||avgW>26)?15:0)-12*Math.min(3,thin.length)-10*fat.length-(bullets.length?30*Math.max(0,.75-specific/bullets.length)/.75:0)-(contact.li||contact.web?0:8)));
  const pool=typeof reportPool==='function'&&F.length?reportPool():[];
- if(pool.length>=2){const cov=pool.reduce((a,r)=>a+r.got.length,0),ask=pool.reduce((a,r)=>a+r.L.req.length,0);sc.fit=ask?Math.round(100*cov/ask):null}else sc.fit=null;
+ if(pool.length>=2){const cov=pool.reduce((a,r)=>a+r.got.length,0),ask=pool.reduce((a,r)=>a+r.req.length,0);sc.fit=ask?Math.round(100*cov/ask):null}else sc.fit=null;
  const W={impact:30,wording:20,polish:15,structure:10,skills:10,contact:5,fit:10};let tw=0,tot=0;
  for(const k in W)if(sc[k]!==null){tw+=W[k];tot+=W[k]*sc[k]}
  let total=Math.round(tot/tw);if(!bullets.length)total=Math.min(total,70);
@@ -1008,7 +1109,7 @@ function saveJob(id){
  saveTR();render();toast(`Saved ${L.title} to your tracker`);
 }
 function trackSum(){
- const v=Object.values(TR),n=v.length;$('nTrack').textContent=n;$('nTrack').hidden=!n;
+ const v=Object.values(TR),n=v.length;$('nTrack').textContent=n;$('nTrack').hidden=!n;$('nTrack2').textContent=n;$('nTrack2').hidden=!n;
  const el=$('tSum');if(!el)return;
  if(!n){el.innerHTML='<p class="small" style="margin:0">Press ☆ Save on any match to track it here: Saved, Applied, Interviewing, Offer.</p>';return}
  const mx=Math.max(...STAGES.map(s=>v.filter(x=>x.status===s[0]).length),1);
@@ -1046,11 +1147,12 @@ $('bkIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target
 
 function render(){
  const rs=all().map(score).sort((a,b)=>b.total-a.total),picked=P.types.length>0;
- const mine=rs.filter(r=>fits(r.L)&&matchQ(r.L)),ok=mine.filter(r=>!r.closed&&r.elig&&!r.tooMuch),hidn=mine.filter(r=>r.closed||!r.elig||r.tooMuch);
+ const mine=rs.filter(r=>fits(r.L)&&matchQ(r.L)),ok=mine.filter(r=>!hiddenWhy(r)),hidn=mine.filter(hiddenWhy);
  document.querySelectorAll('#pTypes [data-t]').forEach(b=>b.setAttribute('aria-pressed',P.types.includes(b.dataset.t)));document.querySelectorAll('#pLevels [data-l]').forEach(b=>b.setAttribute('aria-pressed',(P.levels||[]).includes(b.dataset.l)));
  if(picked)$('pTypes').classList.remove('need');
  
- const nYrs=hidn.filter(r=>r.tooMuch).length;$('tgl').textContent=showHidden?'Hide these':`Show ${hidn.length} hidden${nYrs?` (${nYrs} ask for more experience than your level)`:''}`;$('tgl').hidden=!all().length||!hidn.length;
+ const why=[[hidn.filter(r=>r.offFocus).length,'outside your focus'],[hidn.filter(r=>r.unknownType&&!r.offFocus).length,'job type not stated'],[hidn.filter(r=>r.tooMuch).length,'ask for more experience'],[hidn.filter(r=>r.closed||!r.elig).length,'closed or not your year']].filter(x=>x[0]).map(x=>x.join(' '));
+ $('tgl').textContent=showHidden?'Hide these':`Show ${hidn.length} hidden${why.length?` (${why.join(', ')})`:''}`;$('tgl').hidden=!all().length||!hidn.length;
  $('bh').textContent=QS?`Matches for “${$('sq').value.trim()}”`:all().length?`Your matches · ${ok.length}`:'Your matches';$('sClear').hidden=!QS;
  $('sf').hidden=!all().length;
  const other=rs.filter(r=>!fits(r.L)&&matchQ(r.L)).length;
@@ -1065,23 +1167,23 @@ function render(){
 
 const haveSkill=s=>mySkills().includes(s)||!!inResume(s);
 let FB=load('mw-fb2',null);
-function reportPool(){return all().map(score).filter(r=>fits(r.L)&&!r.closed&&r.elig&&!r.tooMuch&&r.L.req.length&&r.total>=40).sort((a,b)=>b.total-a.total).slice(0,10)}
-function reportGaps(){const pool=reportPool(),dem={};pool.forEach(({L})=>L.req.forEach(s=>{if(!haveSkill(s))dem[s]=(dem[s]||0)+1}));return Object.entries(dem).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])}
+function reportPool(){return all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)&&r.req.length&&r.total>=40).sort((a,b)=>b.total-a.total).slice(0,10)}
+function reportGaps(){const pool=reportPool(),dem={};pool.forEach(r=>r.req.forEach(s=>{if(!haveSkill(s))dem[s]=(dem[s]||0)+1}));return Object.entries(dem).sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0])}
 function report(){
  const pool=reportPool(),withReq=pool;
  if(!withReq.length){$('rep').innerHTML=`<div class="empty" style="margin-top:18px"><h3>${all().length?'Not enough detail yet':'Run a search first'}</h3><p>${all().length?'None of your closer matches (score 40+) list required skills yet. Try a broader search or another focus.':'Your report is built from the skills employers in your matches actually ask for.'}</p></div>`;return}
- const dem={};withReq.forEach(({L})=>{L.req.forEach(s=>dem[s]=(dem[s]||0)+1);L.nice.forEach(s=>dem[s]=(dem[s]||0)+.5)});
+ const dem={};withReq.forEach(r=>{r.req.forEach(s=>dem[s]=(dem[s]||0)+1);r.nice.forEach(s=>dem[s]=(dem[s]||0)+.5)});
  const rows=Object.entries(dem).sort((a,b)=>b[1]-a[1]),max=rows[0][1],N=withReq.length;
  const st=rows.filter(([s])=>haveSkill(s)).slice(0,5),gp=rows.filter(([s])=>!haveSkill(s)).slice(0,5);
- const cnt=s=>withReq.filter(({L})=>L.req.includes(s)).length;
+ const cnt=s=>withReq.filter(r=>r.req.includes(s)).length;
  const row=([s,v],g)=>`<div class="srow${g?' g':''}"><span>${esc(s)}</span><i><span style="width:${v/max*100}%"></span></i><em>${cnt(s)?cnt(s)+'/'+N:'bonus'}</em></div>`;
- const covered=withReq.reduce((a,r)=>a+r.got.length,0),asked=withReq.reduce((a,r)=>a+r.L.req.length,0),pct=Math.round(100*covered/asked);
+ const covered=withReq.reduce((a,r)=>a+r.got.length,0),asked=withReq.reduce((a,r)=>a+r.req.length,0),pct=Math.round(100*covered/asked);
  const req1=s=>{const c=cnt(s);return c?`${c} opening${c>1?'s':''} require${c>1?'':'s'} it.`:'Listed as a bonus skill.'};
  $('rep').innerHTML=`<div class="rep">
- ${N<3?`<div class="note" style="grid-column:1/-1;margin:0 0 4px">Based on only ${N} matching opening${N>1?'s':''}, so treat this as a rough read. A broader search gives a better report.</div>`:''}<div class="rcard"><h3>Strongest</h3><div class="k">In-demand skills your resume shows</div>${st.length?`<div class="big">${esc(st[0][0])}</div><div class="k">Required in ${cnt(st[0][0])} of ${N} openings</div>${st.map(x=>row(x)).join('')}`:`<div class="mute">None of the skills these openings ask for appear in your resume yet.${RS.length?` Your resume's skills: ${esc(RS.slice(0,6).join(', '))}.`:''}</div>`}</div>
+ ${demo()&&!R?`<div class="note" style="grid-column:1/-1;margin:0 0 4px">Example report: the sample listings scored against a made-up marketing student's resume. Add yours to see your own.</div>`:''}${N<3?`<div class="note" style="grid-column:1/-1;margin:0 0 4px">Based on only ${N} matching opening${N>1?'s':''}, so treat this as a rough read. A broader search gives a better report.</div>`:''}<div class="rcard"><h3>Strongest</h3><div class="k">In-demand skills your resume shows</div>${st.length?`<div class="big">${esc(st[0][0])}</div><div class="k">Required in ${cnt(st[0][0])} of ${N} openings</div>${st.map(x=>row(x)).join('')}`:`<div class="mute">None of the skills these openings ask for appear in your resume yet.${RS.length?` Your resume's skills: ${esc(RS.slice(0,6).join(', '))}.`:''}</div>`}</div>
  <div class="rcard"><h3>Weakest</h3><div class="k">Most requested skills you're missing</div>${gp.length?`<div class="big">${esc(gp[0][0])}</div><div class="k">Required in ${cnt(gp[0][0])} of ${N} openings</div>${gp.map(x=>row(x,1)).join('')}`:'<div class="mute">You cover every skill these openings ask for.</div>'}</div>
  <div class="rcard"><h3>What to improve</h3><div class="k">You cover ${pct}% of the required skills across ${N} openings</div>
- <ul class="fb" style="padding-left:18px;margin-top:0">${gp.slice(0,3).map(([s])=>`<li>Build or show <b>${esc(s)}</b>. ${req1(s)}</li>`).join('')}${st.length?`<li>Lead with <b>${esc(st[0][0])}</b> near the top of your resume. It's your most in-demand strength.</li>`:''}</ul>
+ <ul class="fb" style="padding-left:18px;margin-top:0">${gp.slice(0,3).map(([s])=>`<li>Build or show <b>${esc(s)}</b>. ${req1(s)}</li>`).join('')}${st.length&&N>=3&&cnt(st[0][0])>=2?`<li>Lead with <b>${esc(st[0][0])}</b> near the top of your resume. ${cnt(st[0][0])} of your ${N} closest matches ask for it.</li>`:''}</ul>
  <div class="acts"><button class="btn" type="button" id="fbGo" ${S&&R?'':'disabled'}>Get AI resume feedback</button></div><div class="small" id="fbMsg">${!R?'Add your resume to get feedback.':!S?'AI feedback is unavailable right now.':''}</div><div id="fbOut"></div></div>
  </div>`;
  if(FB)showFB();
@@ -1109,14 +1211,17 @@ async function autoRead(){
  delete s.dataset.busy;reading=false;rState();if(typeof aiMsg!=='undefined'&&aiMsg)s.textContent=aiMsg;
 }
 const takeFile=async f=>{if(!f)return;const s=$('rSub');s.dataset.busy=1;s.textContent='Reading '+f.name+'…';$('drop').classList.remove('need');
- try{const t=await readFile(f);delete s.dataset.busy;if(t.trim().length<40){s.textContent='No text found in that file. Paste the text instead.';$('rText').hidden=false;return}RSK=0;setR(t,f.name);autoRead()}
- catch(err){delete s.dataset.busy;s.textContent=err.message==='type'?'Use a PDF, .docx or .txt file.':'Couldn\'t read that file. Paste the text instead.';$('rText').hidden=false}};
+ try{const t=await readFile(f);delete s.dataset.busy;if(t.trim().length<40){s.textContent='No text found in that file. Paste the text instead.';$('rText').hidden=false;$('rUseRow').hidden=false;return}RSK=0;setR(t,f.name);autoRead()}
+ catch(err){delete s.dataset.busy;s.textContent=err.message==='type'?'Use a PDF, .docx or .txt file.':'Couldn\'t read that file. Paste the text instead.';$('rText').hidden=false;$('rUseRow').hidden=false}};
 $('rFile').addEventListener('change',e=>{takeFile(e.target.files[0]);e.target.value=''});
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>takeFile(e.dataTransfer&&e.dataTransfer.files[0]));
-$('rPasteBtn').addEventListener('click',()=>{$('rText').hidden=false;$('rText').focus()});
-$('rText').addEventListener('change',()=>{if($('rText').value.trim().length>40){RSK=0;setR($('rText').value,'Pasted resume');$('rText').hidden=true;autoRead()}});
+$('rPasteBtn').addEventListener('click',()=>{$('rText').hidden=false;$('rUseRow').hidden=false;$('rText').focus()});
+const usePaste=()=>{const v=$('rText').value.trim();if(v.length<=40){$('rUseMsg').textContent='Paste a bit more of your resume first.';return false}
+ $('rUseMsg').textContent='';RSK=0;setR(v,'Pasted resume');$('rText').hidden=true;$('rUseRow').hidden=true;$('drop').classList.remove('need');autoRead();return true};
+$('rUse').addEventListener('click',usePaste);
+$('rText').addEventListener('change',()=>{if($('rText').value.trim().length>40)usePaste()});
 $('rClear').addEventListener('click',()=>{RSK=0;save('mw-rsk',0);setR('');$('rText').value=''});
 $('pLevels').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l,cur=Array.isArray(P.levels)?P.levels:[];P.levels=cur.includes(l)?cur.filter(x=>x!==l):[...cur,l];saveP();render()});
 $('pTypes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;P.types=P.types.includes(t)?P.types.filter(x=>x!==t):[...P.types,t];saveP();render()});
@@ -1127,7 +1232,7 @@ $('viewEdit').addEventListener('input',e=>{if(/^(rText|placeIn|coIn)$/.test(e.ta
 $('tgl').addEventListener('click',()=>{showHidden=!showHidden;render()});
 $('sortBy').addEventListener('change',e=>{SORT=e.target.value;render()});
 $('reGo').addEventListener('click',()=>{window.scrollTo(0,0);findJobs()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)explain(b.dataset.ex,b);if(e.target.id==='fbGo')feedback();if(e.target.id==='tryS'){SHOWS=true;if(!P.types.length){P.types=['internship'];saveP()}render()}const o=e.target.closest('[data-open]');if(o)openDetail(o.dataset.open);const sv=e.target.closest('[data-save]');if(sv)saveJob(sv.dataset.save)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)explain(b.dataset.ex,b);if(e.target.id==='fbGo')feedback();if(e.target.id==='tryS'||e.target.id==='tryS2'){SHOWS=true;if(!P.types.length){P.types=['internship'];saveP()}render();if(e.target.id==='tryS2')$('matches').scrollIntoView({behavior:'smooth'})}const o=e.target.closest('[data-open]');if(o)openDetail(o.dataset.open);const sv=e.target.closest('[data-save]');if(sv)saveJob(sv.dataset.save)});
 $('sf').addEventListener('submit',e=>{e.preventDefault();QS=norm($('sq').value);render()});
 $('sClear').addEventListener('click',()=>{$('sq').value='';QS='';render()});
 const aiState=()=>{document.querySelectorAll('[data-ex]').forEach(b=>b.disabled=!S);rState()};
@@ -1135,5 +1240,10 @@ $('rText').value=R;render();aiState();route();
 S=true;aiState();if(R&&!RS.length)autoRead();
 cloudNote('Your resume and matches stay in this browser. Matchwork doesn\'t keep them on its server.');
 }
+</script>
+<script>
+// Visitor counts with Cloudflare Web Analytics (free, no cookies, no personal data).
+// To turn it on: Cloudflare dashboard > Analytics & Logs > Web Analytics > Add a site, copy the token, and paste it between the quotes below.
+(function(){var token='';if(!token)return;var s=document.createElement('script');s.defer=true;s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon',JSON.stringify({token:token}));document.head.appendChild(s)})();
 </script>
 </body></html>
