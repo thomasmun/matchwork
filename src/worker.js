@@ -1,6 +1,8 @@
 // Matchwork backend: serves the site, searches company career pages, Workable and Himalayas, and runs a fixed set of AI tasks on Cloudflare Workers AI.
 // The browser can't send arbitrary prompts: only the tasks below exist.
 
+import { runIndex, searchIndex, indexStats, addCompanies, boardsInText } from './jobindex.js';
+
 const PAGE = '<p>Deploy this folder with <code>npx wrangler deploy</code> so the website in /public is served.</p>';
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
@@ -49,12 +51,12 @@ export default {
     const url = new URL(req.url);
     const ip = req.headers.get('cf-connecting-ip') || 'local';
     try {
-      if (url.pathname === '/api/search' && req.method === 'POST') return await search(req, env, ip);
+      if (url.pathname === '/api/search' && req.method === 'POST') return await search(req, env, ip, ctx);
       if (url.pathname === '/api/ai' && req.method === 'POST') return await ai(req, env, ip);
       if (url.pathname === '/api/company' && req.method === 'POST') return await findCompany(req, env, ip);
       if (url.pathname === '/api/selftest') return await selftest(env, ip);
       if (url.pathname === '/test') return new Response(TEST_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
-      if (url.pathname === '/api/health') return json({ ok: true, jobs: true, ai: !!env.AI, note: !env.AI ? 'Add a Workers AI binding named AI' : 'All set' });
+      if (url.pathname === '/api/health') return json({ ok: true, jobs: true, ai: !!env.AI, index: await indexStats(env), note: !env.AI ? 'Add a Workers AI binding named AI' : 'All set' });
       if (url.pathname.startsWith('/api/')) return json({ error: 'not_found' }, 404);
       if (env.ASSETS) return env.ASSETS.fetch(req);
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return new Response(PAGE, { headers: { 'content-type': 'text/html; charset=utf-8' } });
@@ -62,6 +64,10 @@ export default {
     } catch (e) {
       return json({ error: e.message || 'server_error' }, e.status || 500);
     }
+  },
+  // Every minute: check the next batch of company job boards for the index (see jobindex.js)
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runIndex(env).catch(e => console.log('index run failed', e && e.message)));
   }
 };
 
@@ -144,6 +150,7 @@ async function findCompany(req, env, ip) {
   tries.push(['smartrecruiters', name.replace(/[^A-Za-z0-9]/g, '')]);
   const res = await Promise.all(tries.map(async ([sys, s]) => ({ sys, token: s, count: await count(sys, s, name) })));
   const best = res.filter(r => r.count >= 0 && !(r.sys === 'smartrecruiters' && r.count === 0)).sort((a, b) => b.count - a.count)[0];
+  if (best && best.count >= 0 && ['greenhouse', 'lever', 'ashby'].includes(best.sys)) await addCompanies(env, [[best.sys, best.token, name, true]]).catch(() => {});
   if (best && best.count > 0) return json({ found: { ...best, name } });
   return json({ found: best ? { ...best, name } : null }); // a real board with no openings right now still counts
 }
@@ -271,11 +278,20 @@ async function jobDetail(env, j) {
     const s = (d.jobAd && d.jobAd.sections) || {}; if (d.postingUrl) j.url = d.postingUrl; return ['jobDescription', 'qualifications', 'additionalInformation'].map(k => s[k] && htmlToText(s[k].text)).filter(Boolean).join('\n\n'); }
   if (j.sys === 'workday') { const [host, tenant, site] = j.token.split('|'); const d = await cachedJSON(env, `wd:${j.token}:${j.id}`, `https://${host}/wday/cxs/${tenant}/${site}${j.id}`, 6 * 3600);
     const p = d.jobPostingInfo || {}; if (p.externalUrl) j.url = p.externalUrl; if (p.startDate && !j.created) j.created = p.startDate; if (p.timeType) j.commitment = p.timeType; return htmlToText(p.jobDescription || ''); }
+  if (j.sys === 'lever') { const d = await cachedJSON(env, `lv:${j.token}:${j.id}`, `https://api.lever.co/v0/postings/${j.token}/${j.id}`, 6 * 3600);
+    return [d.descriptionPlain, ...(d.lists || []).map(l => (l.text || '') + '\n' + htmlToText(l.content)), d.additionalPlain].filter(Boolean).join('\n\n'); }
+  if (j.sys === 'ashby') { const d = await cachedJSON(env, 'ab:' + j.token, `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(j.token)}`);
+    const p = (d.jobs || []).find(x => String(x.id) === String(j.id)) || {}; return p.descriptionPlain || htmlToText(p.descriptionHtml || ''); }
   return '';
 }
 
 async function boardSearch(env, q) {
-  const lists = await Promise.all((q.boards || []).map(async ([sys, token, name]) => {
+  // The index covers thousands of companies; boards it checked in the last 12 hours aren't fetched again live
+  const liveKeys = (q.boards || []).filter(b => ['greenhouse', 'lever', 'ashby'].includes(b[0])).map(b => b[0] + ':' + b[1]);
+  const idx = await searchIndex(env, q, liveKeys);
+  q.indexCompanies = idx.companies;
+  const live = (q.boards || []).filter(b => !idx.covered.has(b[0] + ':' + b[1]));
+  const lists = await Promise.all(live.map(async ([sys, token, name]) => {
     try { return await boardJobs(env, sys, token, name, q); } catch {
       // a board that's missing or down is skipped; a big company we can't read right now gets its careers-page button
       const big = sys === 'workday' && BIG.find(b => b[2].wd === token);
@@ -284,19 +300,22 @@ async function boardSearch(env, q) {
     }
   }));
   const wantEntry = q.levels.includes('entry') || q.types.includes('internship');
+  lists.push(idx.jobs);
   let jobs = lists.flat().filter(j => /^https:\/\//.test(j.url) && placeOk(j.loc, q.places, q.remote)).map(j => {
     const lv = levelOfTitle(j.title);
     const base = relevance(j.title, q.match);
     return { ...j, level: lv, base, rel: 2 * base + (wantEntry && lv === 'entry' ? 2 : 0) };
   }).filter(j => j.base > 0 && (!q.levels.length || !j.level || q.levels.includes(j.level)));
   if (q.types.length && q.types.every(t => t === 'internship')) jobs = jobs.filter(j => /\bintern/i.test(j.title));
-  jobs.sort((a, b) => b.rel - a.rel);
-  jobs = jobs.slice(0, 30);
+  jobs.sort((a, b) => b.rel - a.rel || String(b.created).localeCompare(String(a.created)));
+  // At most 3 openings per company, so one big employer can't fill the list
+  const per = {};
+  jobs = jobs.filter(j => { const k = j.sys + ':' + j.token; per[k] = (per[k] || 0) + 1; return per[k] <= 3; }).slice(0, 30);
   // Workers allow ~50 outside requests per visit: board lists first, then as many full descriptions as fit.
   // When the browser splits a search in two (part: 'boards'), the job-board searches run in a separate visit with their own allowance.
-  const used = (q.boards || []).reduce((a, b) => a + (b[0] === 'workday' ? 2 : 1), 0) + (q.part === 'boards' ? 0 : 9);
+  const used = live.reduce((a, b) => a + (b[0] === 'workday' ? 2 : 1), 0) + (q.part === 'boards' ? 0 : 9);
   const budget = Math.max(0, Math.min(25, 46 - used));
-  await Promise.all(jobs.filter(j => ['greenhouse', 'smartrecruiters', 'workday'].includes(j.sys) && !j.desc).slice(0, budget).map(async j => {
+  await Promise.all(jobs.filter(j => ['greenhouse', 'smartrecruiters', 'workday', 'lever', 'ashby'].includes(j.sys) && !j.desc).slice(0, budget).map(async j => {
     try { j.desc = await jobDetail(env, j); } catch {}
   }));
   return jobs.map(j => ({
@@ -361,7 +380,7 @@ async function workableSearch(env, q) {
 }
 
 const MATCH_STOP = new Set(['intern', 'interns', 'internship', 'internships', 'entry level', 'entry-level', 'junior', 'assistant', 'associate', 'student', 'students', 'part time', 'part-time', 'full time', 'full-time', 'remote', 'contract', 'temporary', 'new grad', 'graduate', 'trainee', 'apprentice', 'job', 'jobs', 'work']);
-async function search(req, env, ip) {
+async function search(req, env, ip, ctx) {
   const b = await readBody(req, 6000);
   const arr = (v, n, m) => (Array.isArray(v) ? v : []).map(x => strip(str(x, m))).filter(Boolean).slice(0, n);
   const q = {
@@ -394,7 +413,10 @@ async function search(req, env, ip) {
   ]);
   const seen = new Set(), results = [];
   for (const x of [...company, ...wk, ...hima]) { const k = lower(x.title + '|' + x.co); if (!seen.has(k)) { seen.add(k); results.push(x); } }
-  const out = { results, fallback: q.fallback, counts: { himalayas: hima.length, workable: wk.length, company: company.length } };
+  const out = { results, fallback: q.fallback, counts: { himalayas: hima.length, workable: wk.length, company: company.length, index: q.indexCompanies || 0 } };
+  // Job-board links in other listings are new companies for the index
+  const found = boardsInText([...wk, ...hima].map(x => x.url + ' ' + String(x.desc || '').slice(0, 3000)).join('\n'));
+  if (found.length && ctx) ctx.waitUntil(addCompanies(env, found).catch(() => {}));
   await cachePut(env, key, out, 3600);
   return json(out);
 }
@@ -529,6 +551,7 @@ async function selftest(env, ip) {
     (async () => { const all = BIG.filter(b => b[2].wd), h = new Date().getUTCHours(), wd = [all.find(b => b[0] === 'Capital One') || all[0], all[h % all.length]].filter((b, i, a) => a.indexOf(b) === i), out = [];
       for (let i = 0; i < wd.length; i += 3) out.push(...await Promise.all(wd.slice(i, i + 3).map(([nm, , o]) => timed(nm + ' (Workday)', 'Big company', async () => { const [h, t, s] = o.wd.split('|'); return (await post(`https://${h}/wday/cxs/${t}/${s}/jobs`, { appliedFacets: {}, limit: 5, offset: 0, searchText: '' })).jobPostings.length; }))));
       return out; })(),
+    timed('Company index', 'Index of company job boards', async () => { const st = await indexStats(env); if (!st) throw new Error('No D1 database bound as DB'); return st.hiring || 0; }),
     timed('Workers AI', 'AI', async () => { if (!env.AI) throw new Error('No AI binding named AI'); const r = await env.AI.run(env.MODEL || '@cf/meta/llama-3.1-8b-instruct-fp8-fast', { messages: [{ role: 'system', content: 'You reply with one word.' }, { role: 'user', content: 'Reply with the word OK.' }], max_tokens: 5 }); return r ? 1 : 0; })
   ];
   const results = (await Promise.all(checks)).flat();

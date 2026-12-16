@@ -33,6 +33,7 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 ## Features
 
 - **Matching:** job type (internship, part time, contract, full time), experience level, work arrangement (in person, hybrid, remote), places, focus. Jobs outside your focus, or whose job type isn't stated, are kept out of the main list and shown behind "Show hidden". An optional education level (high school, college, graduate and above) moves jobs that ask for more schooling, read sentence by sentence from the posting, behind "Show hidden" too.
+- **Company index:** a background job checks company job boards on Greenhouse, Lever and Ashby every minute (15 at a time) and keeps their US and remote openings in a Cloudflare D1 database. It starts from public lists of about 17,000 boards, drops boards that no longer exist, and adds new ones it finds in search results and in companies visitors add. Every search looks through the whole index.
 - **Job sources:** company boards on Greenhouse, Lever, Ashby and SmartRecruiters; Workday career sites; Amazon Jobs; Workable's job search (on-site jobs in any US city from thousands of employers); remote jobs from Himalayas. 50 built-in companies across 24 fields, and anyone can add a company by name.
 - **Resume review:** grade, score breakdown, "fix first" list, section-by-section notes, roles you're most competitive for, strengths by field, downloadable report.
 - **Resume report:** strongest and weakest skills across your top matches, and what to improve.
@@ -43,7 +44,7 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 ## How it's built
 
 - **Front end:** one HTML file, plain JavaScript and CSS, no framework. Resume reading in the browser with pdf.js and mammoth.
-- **Back end:** a Cloudflare Worker. Each search is sent as two requests at once (job boards, and company career pages), so each half gets its own allowance of outside requests and results appear as soon as the first half is back. It searches the sources, checks company names, and runs AI tasks with **Cloudflare Workers AI** (Llama 3.1 8B, with Llama 3.2 3B as a fallback). Skill reading is cached per job, so a job any visitor's search already read costs nothing again.
+- **Back end:** a Cloudflare Worker with a D1 database for the company index. Each search is sent as two requests at once (job boards, and company career pages), so each half gets its own allowance of outside requests and results appear as soon as the first half is back. It searches the sources, checks company names, and runs AI tasks with **Cloudflare Workers AI** (Llama 3.1 8B, with Llama 3.2 3B as a fallback). Skill reading is cached per job, so a job any visitor's search already read costs nothing again.
 - **Cost:** $0. Runs entirely on Cloudflare's free plan.
 
 ### Working within free-plan limits
@@ -69,6 +70,8 @@ When something can't be found or the AI is unavailable, Matchwork says so plainl
 | --- | --- |
 | `public/index.html` | The website: design, resume reading, scoring, resume review, tracker |
 | `src/worker.js` | The server: job sources, company lookup, AI tasks, system check |
+| `src/jobindex.js` | The company index: the every-minute check, the D1 tables and the index search |
+| `src/seed.js` | The starting list of company job boards, with credits to the public lists it came from |
 | `wrangler.toml` | Cloudflare settings for deploying from this folder |
 
 ## Deploy your own

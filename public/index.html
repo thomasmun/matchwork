@@ -174,6 +174,7 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 .honest{grid-column:1/-1;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
 .honest span::before{content:"✓ ";color:var(--green);font-weight:700}
 #rUse{margin-top:8px}
+.idxnote{margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:var(--greenbg);border:1px solid rgba(29,131,80,.3);color:#17603c;font-size:14px}.idxnote b{font-weight:600}
 </style>
 <header class="top"><div class="wrap"><a class="logo" href="#dashboard"><i></i>Matchwork</a>
 <nav class="tnav"><a href="#dashboard" id="navDash">Dashboard</a><a href="#edit" id="navEdit">Edit search</a><a href="#tracker" id="navTrack">Tracker<span class="nb" id="nTrack" hidden></span></a></nav>
@@ -398,7 +399,7 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 </div>
 
 <div data-panel="companies" hidden>
- <div class="panel epanel"><h2>Companies</h2><p>Matchwork reads these employers' career pages directly. Each search checks every company you add, plus up to 20 below that fit your search best. Turn any off with ×.</p>
+ <div class="panel epanel"><h2>Companies</h2><div class="idxnote" id="idxNote" hidden></div><p>Every search also checks these employers' career pages live: every company you add, plus up to 20 below that fit your search best. Turn any off with ×.</p>
   <div class="lab mono">Add a company you like</div>
   <div class="addrow"><input class="field" id="coIn" placeholder="Company name, like Nike or Duolingo, or a careers page link"><button class="btn pri" type="button" id="coAdd">Add</button></div>
   <div class="small" id="coMsg" style="margin-top:8px">Type any company. Matchwork reads jobs from Greenhouse, Lever, Ashby, SmartRecruiters, Workday and Amazon. If a company only posts on its own site, Matchwork adds a button that takes you straight to its careers search.</div>
@@ -687,7 +688,7 @@ async function findJobs(){
  // The search runs as two requests at once: job boards (Workable, Himalayas) and company career pages.
  // Each gets its own allowance of outside requests, so more openings come back, and whichever finishes first shows right away.
  const body={keywords:kw,categories:cats,levels:wantLevels(),places:places.slice(0,5),remote:rOk,types:kinds,boards:pickBoards([...kw,...cats])};
- let got=[],stop='';const seen=new Set(),counts={company:0,workable:0,himalayas:0};FBL=[];
+ let got=[],stop='';const seen=new Set(),counts={company:0,workable:0,himalayas:0,index:0};FBL=[];
  const favs=(P.coAdd||[]).map(b=>norm(b[2])),now=Date.now();
  const withDict=ex=>{for(const x of got){const e=ex[x.id];if(e&&(e.req.length||e.nice.length))continue;const f=dictSkills(x.title+'. '+(x.desc||''));if(f.req.length||f.nice.length)ex[x.id]={...(e||{years:['any']}),req:f.req.slice(0,10),nice:f.nice.slice(0,6),dict:true}}return ex};
  const build=ex=>got.map((x,i)=>{const e=ex[x.id]||{},desc=x.desc||'',pay=payFromText(desc),blob=x.title+' '+x.loc;
@@ -695,7 +696,7 @@ async function findJobs(){
    mode:/remote|flexible/i.test(blob)?'Remote':/hybrid/i.test(blob+' '+desc.slice(0,600))?'Hybrid':'On-site',type:x.type||mapType2(x.title),level:x.level||'',pay:pay?pay.hourly:0,payText:pay?pay.text:'Pay not stated',
    dl:'',years:e.years||['any'],req:e.req||[],nice:e.nice||[],dict:!!e.dict,fav:favs.some(f=>f&&(norm(x.co)===f||norm(x.co).startsWith(f))),detail:!!desc,desc,site:'',
    text:[`${x.title} at ${x.co}.`,`Location: ${x.loc}.`,desc].filter(Boolean).join('\n')}});
- const tally=()=>`${counts.company} from company sites, ${counts.workable} from Workable${rOk?`, ${counts.himalayas} remote from Himalayas`:''}`;
+ const tally=()=>`${counts.company} from company sites${counts.index?` (${fmtN(counts.index)} companies in the index matched)`:''}, ${counts.workable} from Workable${rOk?`, ${counts.himalayas} remote from Himalayas`:''}`;
  const part=name=>api('/api/search',{...body,part:name}).then(j=>{
    for(const x of Array.isArray(j.results)?j.results:[]){const k=norm(x.title+'|'+x.co);if(!seen.has(k)){seen.add(k);got.push(x)}}
    const c=j.counts||{};for(const k in counts)counts[k]+=c[k]||0;
@@ -833,6 +834,7 @@ function renderEdit(){
  $('coList').innerHTML=POP_FOCUS.filter(f=>groups[f]).map(f=>`<div class="cogrp"><div class="cogl">${esc(f[0].toUpperCase()+f.slice(1))}</div><div class="chips" style="gap:8px">${groups[f].map(tok).join('')}</div></div>`).join('');
  const mine=P.coAdd||[];$('coMine').innerHTML=mine.length?`<div class="lab mono">Your companies · always searched</div><div class="chips" style="gap:8px">${mine.map((b,i)=>`<span class="tok mine">★ ${esc(b[2])}<span class="small" style="margin-left:4px">${SYSN[b[0]]||b[0]}</span><button type="button" data-delc="${i}" aria-label="Remove ${esc(b[2])}">×</button></span>`).join('')}</div>`:'';
  const nb=myBoards().length;$('bCo').textContent=nb;$('bCo2').textContent=nb;
+ if(IDX){$('idxNote').hidden=false;$('idxNote').innerHTML=`<b>${fmtN(IDX.hiring)} companies</b> with US or remote openings are in Matchwork's index (${fmtN(IDX.jobs)} jobs from their Greenhouse, Lever and Ashby career pages). It refreshes every few hours, keeps growing as searches turn up new companies, and every search looks through all of it.`}
  $('bRole').textContent=P.types.length+(P.levels||[]).length||'';$('bRole').hidden=!$('bRole').textContent;
  $('bLoc').textContent=pl.length||'';$('bLoc').hidden=!pl.length;
  const nf=String(P.focus||'').split(',').filter(s=>s.trim()).length;$('bFocus').textContent=nf||'';$('bFocus').hidden=!nf;
@@ -842,7 +844,7 @@ function dash(){
  const rs=all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)).sort((a,b)=>b.total-a.total);
  const pl=placesOf(P.cities);
  // summary chips
- const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),`${myBoards().length} companies`];
+ const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),IDX?`${fmtN(IDX.hiring)} companies indexed`:`${myBoards().length} companies`];
  $('sumChips').innerHTML=(P.types.length?'':'<span class="chip w">Pick a job type</span>')+chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')+(F.length&&FT?`<span class="track">Tracking · last search ${esc(agoTime(FT))}</span>`:'');
  // landscape
  if(F.length){$('landNum').innerHTML=`<b>${rs.length}</b> ${rs.length===1?'match fits':'matches fit'} your search`;$('landSub').textContent=`From ${F.length} live openings on company career pages and job boards. Search again anytime for fresh roles.`}
@@ -1260,6 +1262,9 @@ $('reGo').addEventListener('click',()=>{window.scrollTo(0,0);findJobs()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b)explain(b.dataset.ex,b);if(e.target.id==='fbGo')feedback();if(e.target.id==='tryS'||e.target.id==='tryS2'){SHOWS=true;if(!P.types.length){P.types=['internship'];saveP()}render();if(e.target.id==='tryS2')$('matches').scrollIntoView({behavior:'smooth'})}const o=e.target.closest('[data-open]');if(o)openDetail(o.dataset.open);const sv=e.target.closest('[data-save]');if(sv)saveJob(sv.dataset.save)});
 $('sf').addEventListener('submit',e=>{e.preventDefault();QS=norm($('sq').value);render()});
 $('sClear').addEventListener('click',()=>{$('sq').value='';QS='';render()});
+// Totals for the company index (see src/jobindex.js), shown in the search summary and the Companies tab
+let IDX=null;const fmtN=n=>Number(n||0).toLocaleString('en-US');
+fetch('/api/health').then(r=>r.json()).then(j=>{if(j&&j.index&&j.index.hiring>0){IDX=j.index;render()}}).catch(()=>{});
 const aiState=()=>{document.querySelectorAll('[data-ex]').forEach(b=>b.disabled=!S);rState()};
 $('rText').value=R;render();aiState();route();
 S=true;aiState();if(R&&!RS.length)autoRead();

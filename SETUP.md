@@ -25,6 +25,12 @@ Cloudflare sometimes renames its menus. If a label below doesn't match exactly, 
 
 If a deploy ever fails with a KV error, create a namespace by hand in **Storage & Databases** > **KV**, copy its ID, and add `id = "THE_ID"` under `binding = "CACHE"` in `wrangler.toml`.
 
+## The company index
+
+`wrangler.toml` also lists a D1 database (`DB`, named `matchwork-index`) and a schedule that runs every minute. Wrangler creates the database on the first deploy. Each run checks 15 company job boards (`INDEX_BATCH` in `wrangler.toml`) and the first full pass over the starting list takes about a day, so the index fills up gradually. Open `/api/health` to see how many companies and jobs it holds, or `/test` for a check.
+
+It's built to fit the free plan: about 30,000 database writes a day (the limit is 100,000), and searches only read the companies whose job titles match. If Cloudflare ever reports the Worker going over its CPU limit on the scheduled runs, lower `INDEX_BATCH`.
+
 ## Optional: visitor counts
 
 1. In the dashboard, open **Analytics & Logs**, then **Web Analytics**, and add a site (choose the manual JavaScript snippet option).
