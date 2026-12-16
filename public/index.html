@@ -174,6 +174,7 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 .honest{grid-column:1/-1;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
 .honest span::before{content:"✓ ";color:var(--green);font-weight:700}
 #rUse{margin-top:8px}
+.hellorow{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}.hellorow .x{white-space:nowrap}
 .idxnote{margin:4px 0 14px;padding:12px 14px;border-radius:12px;background:var(--greenbg);border:1px solid rgba(29,131,80,.3);color:#17603c;font-size:14px}.idxnote b{font-weight:600}
 </style>
 <header class="top"><div class="wrap"><a class="logo" href="#dashboard"><i></i>Matchwork</a>
@@ -241,9 +242,10 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
   <li><div><b>Say what you want</b><span>Job type, places, and a focus like marketing or data analysis.</span></div></li>
   <li><div><b>Get ranked matches</b><span>A score out of 100, what you have, what's missing, and a link straight to the employer.</span></div></li>
  </ol>
+ <button type="button" class="x" id="introClose" hidden style="position:absolute;top:14px;right:16px">Hide</button>
  <div class="honest"><span>Job details come straight from the source</span><span>Skills must be quoted word for word</span><span>Scores follow fixed, visible rules</span><span>Unbacked AI claims are deleted</span></div>
 </section>
-<h1 class="hello" id="hello">Your job dashboard</h1>
+<div class="hellorow"><h1 class="hello" id="hello">Your job dashboard</h1><button type="button" class="x" id="howBtn" hidden>How Matchwork works</button></div>
 
 <section class="panel land" aria-label="Today"><div class="radarbg" aria-hidden="true"><i class="sweep"></i><svg viewBox="0 0 100 100" fill="none"><circle cx="50" cy="50" r="49" stroke="rgba(42,91,215,.22)" stroke-width=".8"/><circle cx="50" cy="50" r="34" stroke="rgba(42,91,215,.18)" stroke-width=".7"/><circle cx="50" cy="50" r="19" stroke="rgba(42,91,215,.16)" stroke-width=".7"/><path d="M50 1v98M1 50h98" stroke="rgba(42,91,215,.12)" stroke-width=".6"/><circle cx="50" cy="50" r="2.2" fill="#2a5bd7"/></svg><b style="left:68%;top:26%"></b><b style="left:28%;top:63%"></b><b style="left:73%;top:72%"></b></div>
  <div class="lnow">
@@ -394,6 +396,7 @@ footer .wm{position:absolute;right:-10px;bottom:-34px;font:700 120px/1 "Inter Ti
 <div data-panel="focus" hidden>
  <div class="panel epanel"><h2>What do you want to do?</h2><p>Optional. Matchwork aims every search at this first. Separate ideas with commas.</p>
   <input class="field" id="pFocus" placeholder="e.g. data analysis, nursing, marketing">
+  <div class="small" id="focusAuto" hidden style="margin-top:8px"></div>
   <div class="lab mono">Popular</div><div class="chips" id="focusPop" style="gap:4px 14px"></div>
  </div>
 </div>
@@ -484,7 +487,7 @@ SKILLS
 Social media, copywriting, Canva, Google Analytics, Microsoft Excel, video editing, customer service`;
 const TYPES={unspecified:'Type not stated',internship:'Internship','part-time':'Part-time','full-time':'Full-time',contract:'Contract',temporary:'Temporary'};
 const ty=L=>L.type||'internship';
-const DEF={v:2,edu:'',year:'',cities:'',remote:true,pay:0,extra:'',int:'',focus:'',types:[],levels:[],arr:'remoteok',coOff:[],coAdd:[]};
+const DEF={v:2,autoFocus:'',edu:'',year:'',cities:'',remote:true,pay:0,extra:'',int:'',focus:'',types:[],levels:[],arr:'remoteok',coOff:[],coAdd:[]};
 const SYN={'ai video':'generative ai','genai':'generative ai','ai':'generative ai','html':'html/css','css':'html/css','premiere':'video editing','premiere pro':'video editing','tiktok growth':'tiktok','broadcast':'live production','microsoft azure':'azure','copy':'copywriting'};
 const $=id=>document.getElementById(id);
 const placesOf=s=>String(s||'').split(/[;\n|]|(?<=,\s*[A-Za-z]{2})\.\s*|\s+and\s+|,(?!\s*[A-Za-z]{2}\b)/i).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);
@@ -578,10 +581,17 @@ function skillsOf(L){const all=uniq((L.req||[]).map(norm)).filter(realSkill),nic
  const creds=uniq([...all,...nice0].filter(s=>CRED.test(s))),req=all.filter(s=>!CRED.test(s)),nice=nice0.filter(s=>!CRED.test(s)&&!req.includes(s));
  return{req,nice,creds}}
 // The focus ("marketing, social media") is matched against the job title first, then the description
+// Typed focus wins; if it's blank, the field the AI saw in the resume (P.autoFocus) is used, and the page says so
+const focusStr=()=>String(P.focus||'').trim()||(R?String(P.autoFocus||''):'');
+// Matches the search plan's keywords and fields to the popular focus areas: "financial analyst" + "accounting" -> "finance, accounting"
+function pickAutoFocus(words){const ws=words.map(norm).filter(Boolean),sc={};
+ for(const k of Object.keys(FSYN)){const kk=norm(k);let n=0;for(const w of ws){if(w===kk||hasWord(w,kk))n+=3;else if(FSYN[k].some(x=>x.length>3&&hasWord(w,norm(x))))n+=1}if(n)sc[k]=n}
+ const top=Object.entries(sc).sort((a,b)=>b[1]-a[1]);if(!top.length||top[0][1]<2)return'';
+ return top.filter((x,i)=>i===0||(i===1&&x[1]>=2&&x[1]>=top[0][1]*.6)).map(x=>x[0]).join(', ')}
 function focusTerms(){const out=new Set();
- for(const f of String(P.focus||'').split(/[,;]/).map(norm).filter(x=>x.length>1)){out.add(f);const k=Object.keys(FSYN).find(k=>norm(k)===f);(k?FSYN[k]:[]).forEach(w=>out.add(norm(w)))}
+ for(const f of focusStr().split(/[,;]/).map(norm).filter(x=>x.length>1)){out.add(f);const k=Object.keys(FSYN).find(k=>norm(k)===f);(k?FSYN[k]:[]).forEach(w=>out.add(norm(w)))}
  return[...out]}
-function focusOf(L){const own=String(P.focus||'').split(/[,;]/).map(norm).filter(x=>x.length>1);
+function focusOf(L){const own=focusStr().split(/[,;]/).map(norm).filter(x=>x.length>1);
  if(!own.length||demo())return{pts:20,hit:'none'};
  if(focusTerms().some(w=>hasWord(L.title,w)))return{pts:20,hit:'title'};
  const d=norm(String(L.desc||L.text||'').slice(0,4000));
@@ -678,7 +688,8 @@ async function findJobs(){
  let kw=[],cats=[];
  try{const j=await ai('plan',{resume:R.slice(0,6000),skills:mySkills(),types:kinds,levels:wantLevels().map(w=>LVN[w]),focus,categories:CATS});
   kw=(Array.isArray(j.keywords)?j.keywords:[]).filter(k=>typeof k==='string'&&k.trim().length>1&&k.length<40).map(k=>norm(k));
-  cats=(Array.isArray(j.categories)?j.categories:[]).filter(c=>CATS.includes(c)).slice(0,3)}
+  cats=(Array.isArray(j.categories)?j.categories:[]).filter(c=>CATS.includes(c)).slice(0,3);
+  if(!focus){P.autoFocus=pickAutoFocus([...kw,...cats]);saveP()}}
  catch(e){step(e&&e.code==='ai_limit'?'AI planner is out of free uses today, so searching your skills directly':'Planner unavailable, so searching your skills directly')}
  const fw=focus?focus.split(/[,;]|\band\b/).map(s=>norm(s)).filter(s=>s.length>1):[];
  kw=[...new Set([...fw,...kw,...(kw.length?[]:mySkills().slice(0,6))])].filter(k=>!GENERIC.has(k)).slice(0,10);
@@ -788,7 +799,7 @@ const cw=()=>{};
 let pT=0;const saveP=()=>{save('mw-profile',P);clearTimeout(pT);pT=setTimeout(()=>cw('/profile',JSON.parse(JSON.stringify(P))),700)};
 const cloudNote=t=>{$('rSync').textContent=t};
 let RSK=load('mw-rsk',0);
-const setR=(t,name)=>{FB=null;save('mw-fb2',null);if(String(t).trim()!==R){save('mw-resume-at',Date.now());RS=[];RI=[];save('mw-rs',RS);save('mw-ri',RI);P.year='';saveP()}R=t.trim();RN=R?(name||RN||'Pasted text'):'';save('mw-resume',R);save('mw-resume-name',RN);$('rText').value=R;cw('/resume',{text:R,name:RN,at:Date.now()});render();rState()};
+const setR=(t,name)=>{FB=null;save('mw-fb2',null);if(String(t).trim()!==R)P.autoFocus='';if(String(t).trim()!==R){save('mw-resume-at',Date.now());RS=[];RI=[];save('mw-rs',RS);save('mw-ri',RI);P.year='';saveP()}R=t.trim();RN=R?(name||RN||'Pasted text'):'';save('mw-resume',R);save('mw-resume-name',RN);$('rText').value=R;cw('/resume',{text:R,name:RN,at:Date.now()});render();rState()};
 const rState=()=>{const w=R?R.split(/\s+/).length:0;$('drop').classList.toggle('has',!!R);$('rCur').textContent=R?(RN||'Your resume'):'Drop your resume here';
  if(!$('rSub').dataset.busy)$('rSub').textContent=R?`${w.toLocaleString()} words read${RSK?` · ${RSK} skill${RSK===1?'':'s'} found`:''}`:'PDF, Word or text · or click to choose';$('rClear').hidden=!R;$('rPasteBtn').hidden=!!R;$('rSk').innerHTML=R&&RS.length?RS.slice(0,8).map(s=>`<span class="chip">${esc(s)}</span>`).join('')+(RS.length>8?`<span class="chip">+${RS.length-8} more</span>`:''):''};
 const pdate=s=>{if(!s)return null;const d=new Date(s);return isNaN(d)?null:d};
@@ -841,6 +852,7 @@ const arrOk=L=>{const a=P.arr||'remoteok';return a==='remoteonly'?L.mode==='Remo
 const setPlaces=list=>{P.cities=[...new Set(list.map(s=>s.trim()).filter(Boolean))].join('; ');saveP();renderEdit();render()};
 
 function renderEdit(){
+ {const fa=$('focusAuto'),af=!String(P.focus||'').trim()&&focusStr();fa.hidden=!af;if(af)fa.innerHTML=`Left blank, so Matchwork is using what your resume points to: <b>${esc(af)}</b>. Jobs outside it move to Show hidden. Type your own focus to change it.`}
  document.querySelectorAll('#pArr [data-a]').forEach(b=>b.setAttribute('aria-pressed',(P.arr||'remoteok')===b.dataset.a));
  const pl=placesOf(P.cities);
  $('placeList').innerHTML=pl.length?pl.map((p,i)=>`<span class="tok">${esc(p)}<button type="button" data-delp="${i}" aria-label="Remove ${esc(p)}">×</button></span>`).join(''):'<span class="small">None yet. Matchwork will search anywhere in the US.</span>';
@@ -863,7 +875,7 @@ function dash(){
  const rs=all().map(score).filter(r=>fits(r.L)&&!hiddenWhy(r)).sort((a,b)=>b.total-a.total);
  const pl=placesOf(P.cities);
  // summary chips
- const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),IDX?`${fmtN(IDX.hiring)} companies indexed`:`${myBoards().length} companies`];
+ const chips=[...P.types.map(t=>TYPES[t]||t),...(P.levels||[]).map(l=>LVN[l]),ARR[P.arr||'remoteok'],...(P.arr==='remoteonly'?[]:pl.length?pl.slice(0,3):['Anywhere in the US']),...(P.focus?[`Focus: ${P.focus}`]:focusStr()?[`Focus from your resume: ${focusStr()}`]:[]),...(P.edu?[{hs:'High school',college:'College',grad:'Graduate'}[P.edu]+' education']:[]),IDX?`${fmtN(IDX.hiring)} companies indexed`:`${myBoards().length} companies`];
  $('sumChips').innerHTML=(P.types.length?'':'<span class="chip w">Pick a job type</span>')+chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')+(F.length&&FT?`<span class="track">Tracking · last search ${esc(agoTime(FT))}</span>`:'');
  // landscape
  if(F.length){$('landNum').innerHTML=`<b>${rs.length}</b> ${rs.length===1?'match fits':'matches fit'} your search`;$('landSub').textContent=`From ${F.length} live openings on company career pages and job boards. Search again anytime for fresh roles.`}
@@ -878,7 +890,7 @@ function dash(){
   g.className='grade';g.textContent=`Match coverage ${L} · your skills cover ${pct}% of what your top ${pool.length} match${pool.length>1?'es ask':' asks'} for`}
  else{g.className='grade none';g.textContent=R?'Match coverage appears after your first search':'Upload a resume to see how your skills cover your matches'}
  renderEdit();rvCard();renderLinks();trackSum();$('dashg').classList.toggle('fresh',!F.length);
- const first=!R&&!F.length&&!SHOWS;$('intro').hidden=!first;$('hello').hidden=first;document.body.classList.toggle('hasres',!!F.length);
+ const auto=!R&&!F.length&&!SHOWS,first=auto||SHOWINTRO;$('intro').hidden=!first;$('hello').hidden=auto&&!SHOWINTRO;$('howBtn').hidden=first;$('introClose').hidden=!SHOWINTRO;document.body.classList.toggle('hasres',!!F.length);
 }
 const agoTime=ms=>{const m=Math.round((Date.now()-ms)/60e3);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' hr ago':Math.round(m/1440)+' days ago'};
 
@@ -1295,6 +1307,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ex]');if(b
 $('sf').addEventListener('submit',e=>{e.preventDefault();QS=norm($('sq').value);render()});
 $('sClear').addEventListener('click',()=>{$('sq').value='';QS='';render()});
 // Totals for the company index (see src/jobindex.js), shown in the search summary and the Companies tab
+let SHOWINTRO=false;
+$('howBtn').addEventListener('click',()=>{SHOWINTRO=true;render();$('intro').scrollIntoView({behavior:'smooth',block:'start'})});
+$('introClose').addEventListener('click',()=>{SHOWINTRO=false;render()});
 let IDX=null;const fmtN=n=>Number(n||0).toLocaleString('en-US');
 fetch('/api/health').then(r=>r.json()).then(j=>{if(j&&j.index&&j.index.hiring>0){IDX=j.index;render()}}).catch(()=>{});
 const aiState=()=>{document.querySelectorAll('[data-ex]').forEach(b=>b.disabled=!S);rState()};
