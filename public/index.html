@@ -756,12 +756,31 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dv').hidden)clo
 
 const CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const lib=src=>new Promise((ok,no)=>{const o=document.querySelector(`script[data-src="${src}"]`);if(o){o.dataset.ok?ok():o.addEventListener('load',ok);return}const s=document.createElement('script');s.src=CDN+src;s.dataset.src=src;s.onload=()=>{s.dataset.ok=1;ok()};s.onerror=no;document.head.appendChild(s)});
+// Many PDF makers (Google Docs, Canva, some Word exports) don't mark where lines end, so headings like
+// "EDUCATION" get glued to the next line. Lines are rebuilt from each text piece's position instead:
+// same height on the page = same line, a wide gap (a second column or a right-aligned date) starts a new one.
+function pdfLines(items){
+ const it=items.filter(x=>x&&typeof x.str==='string'&&x.transform).map(x=>({s:x.str,x:x.transform[4],y:x.transform[5],w:x.width||0,h:Math.abs(x.transform[3])||Math.abs(x.height)||10}));
+ if(!it.length)return'';
+ it.sort((a,b)=>b.y-a.y||a.x-b.x);
+ const rows=[];
+ for(const t of it){const r=rows.find(r=>Math.abs(r.y-t.y)<=Math.max(2,Math.min(r.h,t.h)*.45));if(r){r.items.push(t);r.h=Math.max(r.h,t.h)}else rows.push({y:t.y,h:t.h,items:[t]})}
+ rows.sort((a,b)=>b.y-a.y);
+ const out=[];
+ for(const r of rows){r.items.sort((a,b)=>a.x-b.x);let line='',end=null;
+  for(const t of r.items){if(!t.s.trim()){if(end!==null&&!line.endsWith(' '))line+=' ';continue}
+   const gap=end===null?0:t.x-end;
+   if(end!==null&&gap>r.h*4){out.push(line.trim());line=''}
+   else if(end!==null&&gap>r.h*.18&&!line.endsWith(' ')&&!t.s.startsWith(' '))line+=' ';
+   line+=t.s;end=t.x+t.w}
+  if(line.trim())out.push(line.trim())}
+ return out.join('\n')}
 async function readFile(f){
  const ext=f.name.split('.').pop().toLowerCase();
  if(ext==='txt'||ext==='md')return await f.text();
  if(ext==='pdf'){await lib('pdf.js/3.11.174/pdf.min.js');await lib('pdf.js/3.11.174/pdf.worker.min.js');
   const pj=window.pdfjsLib||window['pdfjs-dist/build/pdf'],pdf=await pj.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let out='';
-  for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();out+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n'}return out}
+  for(let i=1;i<=pdf.numPages;i++){const c=await(await pdf.getPage(i)).getTextContent();out+=pdfLines(c.items)+'\n'}return out}
  if(ext==='docx'){await lib('mammoth/1.6.0/mammoth.browser.min.js');return(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
  throw new Error('type');
 }
@@ -910,15 +929,24 @@ $('saveGo').addEventListener('click',()=>{location.hash='#dashboard';setTimeout(
 // ---------- Resume review ----------
 // Grade, issues and sections are computed from the resume text itself (no AI), so they can't be made up.
 // The AI only suggests roles and field strengths, and every one must quote the resume word for word.
-const SECT=[['summary','Summary',/^(professional |career )?(summary|profile|objective|about me)$/],['education','Education',/^(education|academics?|education (and|&) .*)$/],
- ['experience','Experience',/^((professional|work|relevant|related|employment|media|industry|creative)\s+)?(experience|employment|history)$|^work history$|^experience (and|&) .*$/],
- ['projects','Projects',/^((personal|selected|relevant|academic|creative|featured)\s+)?projects?$|^portfolio$|^projects? (and|&) .*$/],
- ['skills','Skills',/^((technical|core|key|relevant|software|digital)\s+)?(skills|tools|technologies)( (and|&) .*)?$|^skills (and|&) .*$/],
+const SECT=[['summary','Summary',/^(professional |career )?(summary|profile|objective|about me)$/],['education','Education',/^(education|academics?|academic (background|history|record)|educational background|education (and|&) .*|schooling)$/],
+ ['experience','Experience',/^((professional|work|relevant|related|employment|media|industry|creative|job|internship|production|broadcast|technical)\s+)?(experience|employment|history)$|^(work|career|employment) history$|^professional background$|^internships?( experience)?$|^experience (and|&) .*$|^work (and|&) .*$/],
+ ['projects','Projects',/^((personal|selected|relevant|academic|creative|featured|key|portfolio|independent|ai)\s+)?projects?$|^project experience$|^portfolio$|^projects? (and|&) .*$/],
+ ['skills','Skills',/^((technical|core|key|relevant|software|digital|additional|computer|creative)\s+)?(skills|tools|technologies|proficiencies|competencies)( (and|&) .*)?$|^skills (and|&) .*$|^skill ?set$|^areas of expertise$|^expertise$|^tools (and|&) software$|^software$/],
  ['certs','Certifications',/^(certifications?|certificates?|licenses?( (and|&) certifications?)?|certifications? (and|&) .*)$/],
  ['leadership','Leadership & activities',/^(leadership( experience)?|leadership (and|&) .*|activities|involvement|extracurriculars?|campus involvement)$/],
  ['awards','Awards',/^(awards?|honors?|awards? (and|&) honors?|honors? (and|&) awards?|achievements?)$/],
  ['volunteer','Volunteering',/^(volunteer(ing)?( experience| work)?|community service)$/],['languages','Languages',/^languages?$/],['coursework','Coursework',/^(relevant )?coursework$/]];
 const EXPL=['experience','projects','leadership','volunteer'];
+// "E D U C A T I O N", "📘 Education", "EDUCATION:" and "— Skills —" all read as headings
+const headKey=line=>{let h=line.replace(/^[^A-Za-z]+/,'').replace(/[^A-Za-z)&]+$/,'');
+ if(/^([A-Za-z] ){3,}[A-Za-z]( {2,}([A-Za-z] )*[A-Za-z])*$/.test(h))h=h.split(/ {2,}/).map(w=>w.replace(/ /g,'')).join(' ');
+ return h.toLowerCase().replace(/\s+/g,' ').trim()};
+const sectOf=h=>h.length<=60&&h.split(' ').length<=6?SECT.find(s=>s[2].test(h)):null;
+// A heading with text after it on the same line ("EDUCATION James Madison University", "Skills: Canva, Premiere")
+function splitHead(line){const m=line.match(/^[^A-Za-z]*([A-Za-z][A-Za-z &/]{2,40}?)(:|\s[-–—|]\s|\s{2,})\s*(\S.*)$/)||line.match(/^[^A-Za-z]*([A-Z][A-Z &/]{3,40}[A-Z])\s+(\S.*)$/);
+ if(!m)return null;const head=m[1],rest=m[m.length-1],hit=sectOf(headKey(head));
+ if(!hit)return null;if(m[2]===undefined&&head!==head.toUpperCase())return null;return[hit,rest]}
 const BUL=/^[•\-–—*▪●◦‣·○■□➢➤►✓]\s*/;
 const WEAK=/^(responsible for|helped( to)?|assisted( with| in)?|worked on|duties included|tasked with|participated in|in charge of|involved in)\b/i;
 const BUZZ=/\b(hard[- ]working|team player|detail[- ]oriented|go[- ]getter|results[- ]driven|self[- ]starter|highly motivated|think outside the box|synergy|fast learner|passionate individual)\b/gi;
@@ -926,10 +954,11 @@ const STOPW=new Set(['a','an','the','and','to','of','in','for','with','on']);
 function analyze(t){
  const raw=String(t||'').split(/\r?\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
  const secs=[{key:'top',name:'Header',lines:[],bullets:[]}];let cur=secs[0];
- for(const line of raw){
-  const h=line.toLowerCase().replace(/[:|•\-–—_]+$/,'').trim();
-  const hit=line.length<=48&&h.split(' ').length<=5&&SECT.find(s=>s[2].test(h));
+ for(let line of raw){
+  const hit=line.length<=64&&sectOf(headKey(line));
   if(hit&&!secs.some(s=>s.key===hit[0])){cur={key:hit[0],name:hit[1],lines:[],bullets:[]};secs.push(cur);continue}
+  const sp=!hit&&splitHead(line);
+  if(sp&&!secs.some(s=>s.key===sp[0][0])){cur={key:sp[0][0],name:sp[0][1],lines:[],bullets:[]};secs.push(cur);line=sp[1]}
   if(!hit&&secs.length>1&&line.length<=40&&/[A-Z]{3}/.test(line)&&line===line.toUpperCase()&&!/\d/.test(line)&&line.split(' ').length<=5&&!BUL.test(line)){const nm=line.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase());cur={key:'other'+secs.length,name:nm,lines:[],bullets:[]};secs.push(cur);continue}
   const mk=BUL.test(line),txt=line.replace(BUL,'').trim();if(!txt)continue;
   const last=cur.bullets[cur.bullets.length-1];
@@ -991,9 +1020,12 @@ function analyze(t){
  if(!contact.phone)add('med','No phone number found','Many recruiters call or text to set up interviews.','Add a phone number to the header.');
  const lines_ok=raw.length>=8;
  if(!lines_ok)add('med','Matchwork couldn\'t read this file\'s layout','The line breaks were lost, so sections and bullet points can\'t be checked and the grade only covers part of your resume.','Upload a .docx or paste the text for a complete review.');
- if(lines_ok&&!has_('education'))add('high','No Education section found','For internships, school and graduation date are the first things recruiters check.','Add an Education section with your school, degree and expected graduation date.');
- if(lines_ok&&!has_('experience')&&!has_('projects'))add('high','No Experience or Projects section found','Matchwork could not find where you describe what you have done.','Add an Experience or Projects section with 2 to 4 bullet points per role.');
- if(lines_ok&&!has_('skills'))add('med','No Skills section found','Applicant systems scan a Skills section for keywords from the posting.','Add a Skills section that lists your tools and software.');
+ // If no heading was found but the content is clearly there, don't claim the section is missing
+ const RT2=raw.join("\n"),eduSeen=/\b(university|college|institute|high school|academy)\b/i.test(RT2)&&/\b(bachelor|b\.?\s?[as]\.?|associate|degree|major|minor|gpa|expected|graduat\w*|class of|diploma)\b/i.test(RT2);
+ const skSeen=/(^|\n)[^\n]{0,30}\b(skills|tools|software|technologies)\b\s*[:\-–—]/i.test(RT2),expSeen=bullets.length>=3;
+ if(lines_ok&&!has_('education')&&!eduSeen)add('high','No Education section found','For internships, school and graduation date are the first things recruiters check.','Add an Education section with your school, degree and expected graduation date.');
+ if(lines_ok&&!has_('experience')&&!has_('projects')&&!expSeen)add('high','No Experience or Projects section found','Matchwork could not find where you describe what you have done.','Add an Experience or Projects section with 2 to 4 bullet points per role.');
+ if(lines_ok&&!has_('skills')&&!skSeen)add('med','No Skills section found','Applicant systems scan a Skills section for keywords from the posting.','Add a Skills section that lists your tools and software.');
  if(bullets.length>=3&&quant.length/bullets.length<.4)add('high',`Only ${quant.length} of ${bullets.length} bullet points show a result`,'Bullets without numbers describe duties, not impact. Numbers are what recruiters remember.','Add how many, how much, how often or how fast. For example: views, followers, students helped, hours saved.',plain);
  if(!bullets.length&&raw.length>=8)add('high','No bullet points found','Matchwork couldn\'t find bullet points under your experience, so it can\'t check your results. The grade is capped until it can.','Describe each role in 2 to 4 bullet points that start with "•" or "-".');
  if(bullets.length>=3&&strongV/bullets.length<.7)add('med',`Only ${strongV} of ${bullets.length} bullets start with a strong action verb`,'Recruiters skim the first word of each bullet.','Start each bullet with a verb like Built, Led, Created, Grew or Analyzed.',bullets.filter(b=>!(VERB.test(b)&&!WEAK.test(b))));
