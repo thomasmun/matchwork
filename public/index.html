@@ -813,14 +813,35 @@ function pdfLines(items){
  const rows=[];
  for(const t of it){const r=rows.find(r=>Math.abs(r.y-t.y)<=Math.max(2,Math.min(r.h,t.h)*.45));if(r){r.items.push(t);r.h=Math.max(r.h,t.h)}else rows.push({y:t.y,h:t.h,items:[t]})}
  rows.sort((a,b)=>b.y-a.y);
- const out=[];
- for(const r of rows){r.items.sort((a,b)=>a.x-b.x);let line='',end=null;
-  for(const t of r.items){if(!t.s.trim()){if(end!==null&&!line.endsWith(' '))line+=' ';continue}
+ // Each row becomes one or more segments; a wide gap (a second column, a right-aligned date) starts a new segment
+ const segs=[];
+ rows.forEach((r,ri)=>{r.items.sort((a,b)=>a.x-b.x);let cur=null,end=null;
+  const push=()=>{if(cur&&cur.t.trim()){cur.t=cur.t.replace(/\s+/g,' ').trim();segs.push(cur)}cur=null};
+  for(const t of r.items){if(!t.s.trim()){if(cur&&!cur.t.endsWith(' '))cur.t+=' ';continue}
    const gap=end===null?0:t.x-end;
-   if(end!==null&&gap>r.h*4){out.push(line.trim());line=''}
-   else if(end!==null&&gap>r.h*.18&&!line.endsWith(' ')&&!t.s.startsWith(' '))line+=' ';
-   line+=t.s;end=t.x+t.w}
-  if(line.trim())out.push(line.trim())}
+   if(cur&&gap>r.h*2.5)push();
+   if(!cur)cur={row:ri,y:r.y,x0:t.x,x1:t.x,t:'',first:!segs.some(s=>s.row===ri)};
+   else if(gap>r.h*.18&&!cur.t.endsWith(' ')&&!t.s.startsWith(' '))cur.t+=' ';
+   cur.t+=t.s;end=t.x+t.w;cur.x1=end}
+  push()});
+ // Two-column layout: many rows have a second segment starting at the same x
+ const cnt={};for(const g of segs)if(!g.first){const k=Math.round(g.x0/6);cnt[k]=(cnt[k]||0)+1}
+ const best=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+ let split=null;
+ if(best&&best[1]>=4){const sx=best[0]*6,right=segs.filter(g=>g.x0>=sx-6),words=right.reduce((a,g)=>a+g.t.split(' ').length,0);
+  if(words>=40&&words/right.length>=3)split=sx}
+ let order=segs;
+ if(split!==null){const top=Math.max(...segs.filter(g=>Math.abs(g.x0-split)<=6).map(g=>g.y));
+  const head=segs.filter(g=>g.y>top+1),body=segs.filter(g=>g.y<=top+1);
+  const L=body.filter(g=>g.x0<split-6),R2=body.filter(g=>g.x0>=split-6);order=[...head,...L,...R2]}
+ // Bullets drawn as shapes leave no "•" in the text; indented lines that start a sentence are marked as bullets
+ const hasGlyph=segs.some(g=>/^[•\-–—*▪●◦‣·○■□➢➤►✓]/.test(g.t));
+ if(!hasGlyph){const groups=split===null?[order]:[order.filter(g=>g.x0<split-6),order.filter(g=>g.x0>=split-6)];
+  for(const grp of groups){if(!grp.length)continue;const base=Math.min(...grp.map(g=>g.x0));
+   for(const g of grp)if(g.x0>base+6&&/^[A-Z0-9]/.test(g.t)&&g.t.split(' ').length>=4)g.t='• '+g.t}}
+ // Rows broken into segments go back on one line when the page isn't in columns (title ... date)
+ const out=[];let last=null;
+ for(const g of order){if(split===null&&last&&last.row===g.row){out[out.length-1]+='   '+g.t}else out.push(g.t);last=g}
  return out.join('\n')}
 async function readFile(f){
  const ext=f.name.split('.').pop().toLowerCase();
